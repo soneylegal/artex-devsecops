@@ -35,7 +35,7 @@ done < <(find scripts target -type f -name '*.sh' -print0)
 
 ### 3. Segredos rastreados
 
-O script [`scripts/check-no-secrets.sh`](../scripts/check-no-secrets.sh) falha se `/.env`, `secrets/deepseek.key` ou qualquer outro arquivo de `secrets/` além de `.gitkeep` estiver rastreado. `target/portal/.env` é a única exceção permitida, por ser dado fictício do alvo.
+O script [`scripts/check-no-secrets.sh`](../scripts/check-no-secrets.sh) falha se `/.env`, `secrets/deepseek.key` ou qualquer outro arquivo de `secrets/` além de `.gitkeep` estiver rastreado. Nenhum arquivo `.env` deve ser rastreado; o alvo Harborline não versiona mais esse fixture.
 
 ```bash
 bash scripts/check-no-secrets.sh

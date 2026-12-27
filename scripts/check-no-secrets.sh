@@ -23,7 +23,7 @@ while IFS= read -r path; do
 done < <(git ls-files -- secrets)
 
 while IFS= read -r path; do
-  if [ -n "$path" ] && [ "$path" != "target/portal/.env" ]; then
+  if [ -n "$path" ]; then
     echo "ERROR: unexpected tracked .env file: $path" >&2
     failed=1
   fi
@@ -33,4 +33,4 @@ if [ "$failed" -ne 0 ]; then
   exit 1
 fi
 
-echo "OK: real secret files are not tracked; only target/portal/.env (fictitious) is allowed"
+echo "OK: real secret files and .env files are not tracked"
