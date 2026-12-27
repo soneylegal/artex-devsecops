@@ -37,25 +37,48 @@ jobs:
             --label "org.opencontainers.image.source=${source}"
             --label "org.opencontainers.image.version=${TAG}"
             --label "org.opencontainers.image.revision=${GITHUB_SHA}"
+            --label "org.opencontainers.image.title=ARTEX DevSecOps"
           )
           publish() {
             local name="$1"; shift
             local image="ghcr.io/${owner}/${name}:${TAG}"
             echo "Publishing ${image}"
             docker build "${labels[@]}" -t "${image}" "$@"
+            python3 scripts/verify_release_images.py --expected-source "${source}" "${image}"
             docker push "${image}"
           }
-          publish artex-pentest-lab-control -f engine/control/Dockerfile .
-          publish artex-pentest-lab-worker --build-arg INCLUDE_BROWSER=1 engine/worker
-          publish artex-pentest-lab-egress -f engine/egress/Dockerfile .
-          publish artex-pentest-lab-gw-llm gw
+          publish artex-devsecops-control -f engine/control/Dockerfile .
+          publish artex-devsecops-worker --build-arg INCLUDE_BROWSER=1 engine/worker
+          publish artex-devsecops-egress -f engine/egress/Dockerfile .
+          publish artex-devsecops-gw-llm gw
+
+      - name: Validate authenticated pull of published images
+        env:
+          TAG: ${{ github.ref_name }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          owner="$(printf '%s' "$OWNER" | tr '[:upper:]' '[:lower:]')"
+          source="https://github.com/${GITHUB_REPOSITORY}"
+          for name in artex-devsecops-control artex-devsecops-worker artex-devsecops-egress artex-devsecops-gw-llm; do
+            image="ghcr.io/${owner}/${name}:${TAG}"
+            docker rmi "${image}" >/dev/null 2>&1 || true
+            docker pull "${image}"
+            python3 scripts/verify_release_images.py --expected-source "${source}" "${image}"
+          done
 
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          notes_file="docs/releases/${GITHUB_REF_NAME}.md"
           if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release create "$GITHUB_REF_NAME" --verify-tag \
-              --title "ARTEX $GITHUB_REF_NAME" --generate-notes
+            if [ -f "$notes_file" ]; then
+              gh release create "$GITHUB_REF_NAME" --verify-tag \
+                --title "ARTEX DevSecOps ${GITHUB_REF_NAME}" --notes-file "$notes_file"
+            else
+              gh release create "$GITHUB_REF_NAME" --verify-tag \
+                --title "ARTEX DevSecOps ${GITHUB_REF_NAME}" --generate-notes
+            fi
           fi
