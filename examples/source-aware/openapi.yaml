@@ -1,0 +1,37 @@
+openapi: 3.0.3
+info:
+  title: Source-aware Example API
+  version: 1.0.0
+  description: SECRET_DESCRIPTION_SENTINEL_22 should never enter LLM/report context
+paths:
+  /api/health:
+    get:
+      operationId: getHealth
+      responses:
+        "200":
+          description: health
+  /claims:
+    get:
+      operationId: listClaims
+      parameters:
+        - name: claim_id
+          in: query
+          required: false
+          schema:
+            type: string
+            example: SECRET_EXAMPLE_SENTINEL_22
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+      responses:
+        "200":
+          description: claims list SECRET_DESCRIPTION_SENTINEL_22
+  /admin:
+    get:
+      operationId: adminConsole
+      responses:
+        "200":
+          description: admin

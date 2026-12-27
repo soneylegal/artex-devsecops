@@ -1,0 +1,2482 @@
+openapi: 3.1.0
+info:
+  title: ARTEX Control Plane CI API
+  version: 1.7.0
+  description: |
+    Contrato versionado do plano de controle ARTEX para execução não interativa (CI).
+    Autenticação por service token (`artx_svc_...`) ou sessão humana via `Authorization: Bearer`.
+    `POST /control/scans` exige `Idempotency-Key`; `X-Correlation-Id` é opcional e ecoado.
+    Ciclo de vida do achado: fingerprint canônico versionado (`canonical_fingerprint`), deduplicação por projeto,
+    baseline, reteste por receita armazenada, transições de status e risco aceito com owner/justificativa/expiração.
+    Notificações mínimas (webhook/Slack/Teams/e-mail) e sincronização idempotente com GitHub/GitLab Issues via outbox,
+    com segredos cifrados/mascarados e conteúdo escapado. Observabilidade: `/metrics` Prometheus protegido, alertas,
+    ledger de uso por task/projeto/modelo com agregações diárias e custo estimado reproduzível.
+    Gateway de modelos governado: perfis/provedores, redaction de segredos/PII, roteamento por projeto/tarefa/classificação,
+    failover local/privado, auth por service token e registro idempotente de uso/custo do gateway no ledger.
+    Contexto source-aware (#22): diff/patch/refs, OpenAPI/Swagger e CycloneDX SBOM derivam prioridade/justificativa de rotas
+    e cobertura de endpoints alterados; nenhum conteúdo de código-fonte é persistido ou incluído no contexto mínimo do LLM.
+    Taxonomia/risco (#23): mapeamento opcional versionado ASVS 5.0.0/WSTG/CWE/CVSS 4.0/EPSS/KEV, força de prova,
+    remediação/reteste, risco aceito com compensação/aprovação/expiração e reabertura automática no vencimento.
+    Mudanças breaking exigem novo major (novo arquivo/spec) e período de compatibilidade documentado.
+servers:
+  - url: http://127.0.0.1:8787
+    description: control gateway local (loopback)
+tags:
+  - name: observability
+    description: Métricas Prometheus, alertas e ledger de uso/custo
+  - name: notify
+    description: Notificações, outbox e sincronização com issues
+  - name: scan
+    description: Tarefas de scan determinísticas e retestes
+  - name: finding
+    description: Achados e evidências
+  - name: evidence
+    description: Manifestos de execução, bundles e retenção
+  - name: policy
+    description: Avaliação de política de escopo
+  - name: identity
+    description: Identidade e saúde do gateway
+paths:
+  /control/health:
+    get:
+      tags: [identity]
+      summary: Liveness do control gateway
+      security: []
+      responses:
+        "200":
+          description: Gateway saudável
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    const: ok
+  /control/me:
+    get:
+      tags: [identity]
+      summary: Principal autenticado
+      responses:
+        "200":
+          description: Identidade efetiva (humano ou service token)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Principal"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /control/scans:
+    post:
+      tags: [scan]
+      summary: Executa um scan determinístico quick/deep/root/discover
+      description: |
+        Valida a política assinada (Ed25519/JSON Schema/janela), instala a política no audit dir da task,
+        executa probes permitidos via engine (runner/worker/egress) e registra achados/evidências no
+        schema `control`. A mesma `Idempotency-Key` com o mesmo payload retorna o scan existente
+        (`Idempotent-Replay: true`); payload diferente retorna 409.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScanRequest"
+      responses:
+        "201":
+          description: Scan criado/executado (status terminal ou aguardando aprovação)
+          headers:
+            X-Correlation-Id:
+              schema: {type: string}
+            X-Artex-Contract-Version:
+              schema: {type: string}
+              description: Versão do contrato OpenAPI (1)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Scan"
+        "200":
+          description: Replay idempotente do scan existente
+          headers:
+            Idempotent-Replay:
+              schema: {type: string, const: "true"}
+            X-Correlation-Id:
+              schema: {type: string}
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Scan"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/PolicyError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /control/scans/{scan_id}:
+    get:
+      tags: [scan]
+      summary: Estado resumido do scan e achados
+      parameters:
+        - $ref: "#/components/parameters/ScanId"
+      responses:
+        "200":
+          description: Scan e achados resumidos (sem corpos/segredos)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScanDetail"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /control/scans/{scan_id}/report:
+    get:
+      tags: [scan]
+      summary: Relatório redigido do scan (JSON ou Markdown)
+      parameters:
+        - $ref: "#/components/parameters/ScanId"
+        - name: format
+          in: query
+          schema:
+            type: string
+            enum: [json, markdown]
+            default: json
+        - name: fail_on
+          in: query
+          schema:
+            type: string
+            enum: [none, info, low, medium, high, critical]
+      responses:
+        "200":
+          description: Relatório sem corpos brutos/segredos, com links de evidência
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScanReport"
+            text/markdown:
+              schema:
+                type: string
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/PolicyError"
+  /control/evidence/executions:
+    post:
+      tags: [evidence]
+      summary: Registra manifesto de execução reproduzível
+      parameters:
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExecutionCreate"
+      responses:
+        "201":
+          description: Execução registrada
+          content:
+            application/json:
+              schema:
+                type: object
+        "422":
+          $ref: "#/components/responses/PolicyError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /control/evidence/findings:
+    post:
+      tags: [finding]
+      summary: Cria finding (redigido) no schema control
+      parameters:
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FindingCreate"
+      responses:
+        "201":
+          description: Finding criado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Finding"
+        "422":
+          $ref: "#/components/responses/PolicyError"
+    get:
+      tags: [finding]
+      summary: Lista findings (resumo)
+      parameters:
+        - name: task_id
+          in: query
+          schema: {type: string}
+        - name: project
+          in: query
+          schema: {type: string}
+      responses:
+        "200":
+          description: Lista de findings
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [findings, count]
+                properties:
+                  findings:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/FindingSummary"
+                  count:
+                    type: integer
+  /control/evidence/findings/{finding_id}:
+    get:
+      tags: [finding]
+      summary: Detalhe do finding com evidências e versões
+      parameters:
+        - $ref: "#/components/parameters/FindingId"
+      responses:
+        "200":
+          description: Finding detalhado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Finding"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /control/evidence/findings/{finding_id}/evidence:
+    post:
+      tags: [finding]
+      summary: Adiciona evidência imutável (redigida na ingestão)
+      parameters:
+        - $ref: "#/components/parameters/FindingId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EvidenceCreate"
+      responses:
+        "201":
+          description: Evidência registrada (versão incrementada)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Evidence"
+        "422":
+          $ref: "#/components/responses/PolicyError"
+  /control/evidence/findings/{finding_id}/verify:
+    post:
+      tags: [finding]
+      summary: Verificação humana do finding (approvals decide)
+      parameters:
+        - $ref: "#/components/parameters/FindingId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FindingVerify"
+      responses:
+        "200":
+          description: Finding verificado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Finding"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/PolicyError"
+  /control/evidence/findings/{finding_id}/status:
+    post:
+      tags: [finding]
+      summary: Transição de status e risco aceito (approvals decide; exige evidência verificada)
+      description: |
+        Transições auditadas: open/confirmed/risk_accepted -> fixed somente com evidência `verification`
+        `verified` de reteste (metadata `retest_outcome=fixed`); risk_accepted exige owner, justificativa,
+        compensação, `expires_at` futuro (máx. 366 dias), aprovação humana (`approvals:decide` + evidência verificada)
+        e reabre automaticamente como `open` no vencimento (persistido com ocorrência/ledger). fixed reabre com
+        nova observação/reteste. Nunca fecha sem evidência.
+      parameters:
+        - $ref: "#/components/parameters/FindingId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FindingStatusRequest"
+      responses:
+        "200":
+          description: Transição aplicada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FindingStatusResult"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "400":
+          description: Validação/transição/risco inválido (fail-closed)
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/PolicyError"
+  /control/evidence/findings/{finding_id}/mapping:
+    post:
+      tags: [finding, evidence]
+      summary: Define/substitui mapeamento opcional de risco (ASVS/WSTG/CWE/CVSS/EPSS/KEV) do finding
+      description: |
+        Exige tasks:write. Armazena mapeamento normalizado/redigido (`artex.risk-mapping/v1`) com versões dos frameworks;
+        aceita reset com `{}`. Não afirma certificação/cobertura completa (disclaimer obrigatório no relatório/export).
+      parameters:
+        - $ref: "#/components/parameters/FindingId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FindingMappingUpdate"
+      responses:
+        "200":
+          description: Mapeamento atualizado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FindingMappingResult"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "400":
+          description: Mapeamento inválido (IDs/versões/vetor/claims)
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/PolicyError"
+  /control/evidence/baselines:
+    post:
+      tags: [finding, evidence]
+      summary: Cria baseline de findings do projeto (snapshot por fingerprint canônico)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BaselineCreate"
+      responses:
+        "201":
+          description: Baseline criada com comparação atual (new/known/reopened/resolved)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Baseline"
+        "400":
+          description: Projeto/nota inválidos
+        "422":
+          $ref: "#/components/responses/PolicyError"
+    get:
+      tags: [finding, evidence]
+      summary: Lista baselines (opcionalmente por projeto) e baseline ativa
+      parameters:
+        - name: project
+          in: query
+          schema: {type: string}
+      responses:
+        "200":
+          description: Baselines do projeto
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [baselines, count]
+                properties:
+                  baselines:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Baseline"
+                  count:
+                    type: integer
+                  active:
+                    oneOf:
+                      - $ref: "#/components/schemas/Baseline"
+                      - type: "null"
+  /control/evidence/baselines/{baseline_id}:
+    get:
+      tags: [finding, evidence]
+      summary: Detalhe da baseline com comparação atual
+      parameters:
+        - name: baseline_id
+          in: path
+          required: true
+          schema: {type: integer, minimum: 1}
+      responses:
+        "200":
+          description: Baseline com itens e comparação
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Baseline"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /control/notify/channels:
+    post:
+      tags: [notify]
+      summary: Cria canal de notificação (webhook/Slack/Teams/e-mail) com segredo cifrado
+      parameters:
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NotificationChannelCreate"
+      responses:
+        "201":
+          description: Canal criado (config mascarada; URL/token nunca retornam em claro)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationChannel"
+        "400":
+          description: Validação/URL bloqueada por política SSRF
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    get:
+      tags: [notify]
+      summary: Lista canais com configuração mascarada
+      responses:
+        "200":
+          description: Canais cadastrados
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [channels, count]
+                properties:
+                  channels:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/NotificationChannel"
+                  count:
+                    type: integer
+  /control/notify/channels/{channel_id}/{action}:
+    post:
+      tags: [notify]
+      summary: Habilita ou desabilita um canal (action=enable|disable)
+      parameters:
+        - name: channel_id
+          in: path
+          required: true
+          schema: {type: string}
+        - name: action
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [enable, disable]
+      responses:
+        "200":
+          description: Canal atualizado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationChannel"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /control/notify/integrations:
+    post:
+      tags: [notify]
+      summary: Cria integração GitHub/GitLab Issues (token cifrado)
+      parameters:
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IssueIntegrationCreate"
+      responses:
+        "201":
+          description: Integração criada (token mascarado)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssueIntegration"
+        "400":
+          description: Validação/URL fora da política
+        "409":
+          $ref: "#/components/responses/Conflict"
+    get:
+      tags: [notify]
+      summary: Lista integrações de issues com token mascarado
+      responses:
+        "200":
+          description: Integrações cadastradas
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [integrations, count]
+                properties:
+                  integrations:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/IssueIntegration"
+                  count:
+                    type: integer
+  /control/notify/integrations/{integration_id}/{action}:
+    post:
+      tags: [notify]
+      summary: Habilita ou desabilita integração de issues (action=enable|disable)
+      parameters:
+        - name: integration_id
+          in: path
+          required: true
+          schema: {type: string}
+        - name: action
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [enable, disable]
+      responses:
+        "200":
+          description: Integração atualizada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssueIntegration"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /control/notify/outbox:
+    get:
+      tags: [notify]
+      summary: Lista eventos do outbox (sem segredos/URLs)
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, delivered, dead_letter]
+        - name: kind
+          in: query
+          schema:
+            type: string
+            enum: [channel, issue]
+        - name: target_id
+          in: query
+          schema: {type: string}
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 100
+      responses:
+        "200":
+          description: Eventos do outbox
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [events, count]
+                properties:
+                  events:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/NotificationOutboxEvent"
+                  count:
+                    type: integer
+  /control/notify/outbox/{outbox_id}/retry:
+    post:
+      tags: [notify]
+      summary: Reprocessa evento pending/dead_letter do outbox
+      parameters:
+        - name: outbox_id
+          in: path
+          required: true
+          schema: {type: integer, minimum: 1}
+      responses:
+        "200":
+          description: Evento reenfileirado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationOutboxEvent"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /control/notify/dispatch:
+    post:
+      tags: [notify]
+      summary: Executa despacho do outbox (worker manual; retry/backoff/rate-limit)
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                limit:
+                  type: integer
+                  minimum: 1
+                  maximum: 100
+                  default: 20
+      responses:
+        "200":
+          description: Resumo do despacho (sem segredos)
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /control/notify/sweep:
+    post:
+      tags: [notify]
+      summary: Varre SLA e risco aceito (expirando/expirado) e enfileira eventos idempotentes
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                project: {type: string}
+      responses:
+        "200":
+          description: Resumo da varredura
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /control/notify/sync:
+    post:
+      tags: [notify]
+      summary: Enfileira sincronização de finding(s) com issues (idempotente)
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                finding_id: {type: integer, minimum: 1}
+                project: {type: string}
+      responses:
+        "200":
+          description: Resumo do enfileiramento
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /control/notify/links:
+    get:
+      tags: [notify, finding]
+      summary: Lista vínculos finding↔issue
+      parameters:
+        - name: finding_id
+          in: query
+          schema: {type: integer, minimum: 1}
+      responses:
+        "200":
+          description: Vínculos de issues
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [links, count]
+                properties:
+                  links:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/FindingIssueLink"
+                  count:
+                    type: integer
+  /control/notify/links/{link_id}:
+    get:
+      tags: [notify, finding]
+      summary: Detalhe do vínculo finding↔issue
+      parameters:
+        - name: link_id
+          in: path
+          required: true
+          schema: {type: integer, minimum: 1}
+      responses:
+        "200":
+          description: Vínculo
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FindingIssueLink"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /control/notify/links/{link_id}/refresh:
+    post:
+      tags: [notify, finding]
+      summary: Atualiza estado/URL do vínculo consultando a issue remota (não fecha finding)
+      parameters:
+        - name: link_id
+          in: path
+          required: true
+          schema: {type: integer, minimum: 1}
+      responses:
+        "200":
+          description: Vínculo atualizado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FindingIssueLink"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /control/metrics:
+    get:
+      tags: [observability]
+      summary: Métricas Prometheus do plano de controle, scans, workers, egress, fila e ledger de uso
+      description: Texto Prometheus 0.0.4 com labels limitadas (sem tokens/PII/IDs de scan/host/path bruto); exige audit:read.
+      responses:
+        "200":
+          description: Métricas Prometheus
+          content:
+            text/plain:
+              schema:
+                type: string
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /control/observability/alerts:
+    get:
+      tags: [observability]
+      summary: Avaliação dos alertas mínimos (budget hard stop, error rate, worker stuck, unexpected deny)
+      responses:
+        "200":
+          description: Alertas ativos e snapshot sanitizado
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /control/gateway/usage:
+    post:
+      tags: [observability]
+      summary: Registra uso/custo de chamada do gateway governado no ledger (idempotente por call_id)
+      description: Exige tasks:write. Metadados permitidos são sanitizados (provider/profile/classification/route/fallback/redaction/status); nunca aceita prompt, chave ou headers.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GatewayUsageRecord"
+      responses:
+        "201":
+          description: Registro criado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GatewayUsageResult"
+        "200":
+          description: Registro idempotente já existente (duplicate=true)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GatewayUsageResult"
+        "400":
+          description: Payload inválido
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /control/usage/summary:
+    get:
+      tags: [observability]
+      summary: Resumo reproduzível do ledger de uso por task/projeto/modelo/dia (sincroniza LLM usage e scans)
+      parameters:
+        - name: task_id
+          in: query
+          schema: {type: string}
+        - name: project
+          in: query
+          schema: {type: string}
+        - name: model
+          in: query
+          schema: {type: string}
+        - name: source
+          in: query
+          schema:
+            type: string
+            enum: [llm, scan, gateway]
+        - name: day_from
+          in: query
+          schema: {type: string, format: date}
+        - name: day_to
+          in: query
+          schema: {type: string, format: date}
+      responses:
+        "200":
+          description: Totais e agregações por task/projeto/modelo/fonte/dia (custo estimado em micro-USD e USD)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UsageSummary"
+        "400":
+          description: Filtros inválidos
+  /control/usage/daily:
+    get:
+      tags: [observability]
+      summary: Agregações diárias do ledger de uso
+      parameters:
+        - name: project
+          in: query
+          schema: {type: string}
+        - name: model
+          in: query
+          schema: {type: string}
+        - name: source
+          in: query
+          schema:
+            type: string
+            enum: [llm, scan, gateway]
+        - name: day_from
+          in: query
+          schema: {type: string, format: date}
+        - name: day_to
+          in: query
+          schema: {type: string, format: date}
+      responses:
+        "200":
+          description: Linhas diárias agregadas
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [schema_version, rows, count]
+                properties:
+                  schema_version: {type: string}
+                  rows:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/UsageDailyRow"
+                  count: {type: integer}
+        "400":
+          description: Filtros inválidos
+  /control/evidence/bundle:
+    get:
+      tags: [evidence]
+      summary: Exporta bundle ZIP reproduzível (fail-closed)
+      parameters:
+        - name: task_id
+          in: query
+          required: true
+          schema: {type: string}
+      responses:
+        "200":
+          description: Bundle ZIP `artex.evidence-bundle/v1`
+          headers:
+            X-Artex-Bundle-Id:
+              schema: {type: string}
+            X-Artex-Bundle-Sha256:
+              schema: {type: string}
+          content:
+            application/zip:
+              schema:
+                type: string
+                format: binary
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /control/evidence/gc:
+    post:
+      tags: [evidence]
+      summary: GC/retenção de evidências (dry-run ou apply)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EvidenceGcRequest"
+      responses:
+        "200":
+          description: Resultado do GC
+          content:
+            application/json:
+              schema:
+                type: object
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /control/policy/evaluate:
+    post:
+      tags: [policy]
+      summary: Avaliação seca determinística de ação shell/HTTP
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PolicyEvaluateRequest"
+      responses:
+        "200":
+          description: Resultado da avaliação de risco/política
+          content:
+            application/json:
+              schema:
+                type: object
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /control/scans/{scan_id}/export:
+    get:
+      tags: [scan, evidence]
+      summary: Exporta achados em SARIF 2.1.0 ou eventos de egress em OCSF 1.10
+      parameters:
+        - $ref: "#/components/parameters/ScanId"
+        - name: format
+          in: query
+          schema:
+            type: string
+            enum: [sarif, ocsf]
+            default: sarif
+      responses:
+        "200":
+          description: Documento SARIF 2.1.0 ou stream JSONL OCSF 1.10 (redigido, correlacionável ao ledger)
+          headers:
+            X-Artex-Contract-Version:
+              schema: {type: string}
+            X-Correlation-Id:
+              schema: {type: string}
+          content:
+            application/sarif+json:
+              schema:
+                $ref: "#/components/schemas/SarifDocument"
+            application/x-ndjson:
+              schema:
+                type: string
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/PolicyError"
+  /control/evidence/export:
+    get:
+      tags: [finding, evidence]
+      summary: Exporta findings do evidence store em SARIF 2.1.0
+      parameters:
+        - name: format
+          in: query
+          schema:
+            type: string
+            enum: [sarif]
+            default: sarif
+        - name: task_id
+          in: query
+          schema: {type: string}
+        - name: project
+          in: query
+          schema: {type: string}
+      responses:
+        "200":
+          description: Documento SARIF 2.1.0 dos findings filtrados (sem request/response bruto)
+          content:
+            application/sarif+json:
+              schema:
+                $ref: "#/components/schemas/SarifDocument"
+        "422":
+          $ref: "#/components/responses/PolicyError"
+  /control/audit/export:
+    get:
+      tags: [evidence]
+      summary: Exporta o ledger de controle (JSON/JSONL/OCSF 1.10)
+      parameters:
+        - name: format
+          in: query
+          schema:
+            type: string
+            enum: [jsonl, json, ocsf]
+            default: jsonl
+        - name: task_id
+          in: query
+          schema: {type: string}
+        - name: event_type
+          in: query
+          schema: {type: string}
+        - name: action
+          in: query
+          schema: {type: string}
+        - name: decision
+          in: query
+          schema: {type: string}
+      responses:
+        "200":
+          description: Eventos redigidos (OCSF 1.10 API Activity/security_control quando format=ocsf)
+          content:
+            application/json:
+              schema:
+                type: object
+            application/x-ndjson:
+              schema:
+                type: string
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: artx_svc_<id>_<secret> | JWT
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        pattern: "^[A-Za-z0-9][A-Za-z0-9._:-]{7,127}$"
+      description: Chave idempotente do cliente CI (mesmo payload retorna o mesmo scan)
+    CorrelationId:
+      name: X-Correlation-Id
+      in: header
+      required: false
+      schema:
+        type: string
+        pattern: "^[A-Za-z0-9][A-Za-z0-9._:=-]{0,127}$"
+      description: Correlação de pipeline; ecoada na resposta
+    ScanId:
+      name: scan_id
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: "^scn-[0-9a-f]{16}$"
+    FindingId:
+      name: finding_id
+      in: path
+      required: true
+      schema:
+        type: string
+  responses:
+    Unauthorized:
+      description: Token ausente/inválido/expirado/revogado
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Forbidden:
+      description: Papel/escopo sem permissão para a operação
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NotFound:
+      description: Recurso não encontrado
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Conflict:
+      description: "Conflito de idempotência/estado (ex.: bundle bloqueado por finding não verificado)"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    PolicyError:
+      description: Validação/escopo/política inválida, expirada ou fora de escopo
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    ServiceUnavailable:
+      description: Dependência indisponível (store, runner proxy, auditoria ou scan service)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [message, type]
+          properties:
+            message:
+              type: string
+            type:
+              type: string
+              enum: [policy_error, policy_scope_error, operational_error, not_found, idempotency_conflict, validation_error, forbidden, unauthorized, control_plane_error]
+    Principal:
+      type: object
+      required: [principal_type, principal, role]
+      properties:
+        principal_type:
+          type: string
+          enum: [user, service, system, anonymous]
+        principal:
+          type: string
+        role:
+          type: [string, "null"]
+        token_id:
+          type: [string, "null"]
+        scopes:
+          type: [array, "null"]
+          items:
+            type: string
+    RiskFrameworkMapping:
+      type: object
+      additionalProperties: true
+      required: [version, ids]
+      properties:
+        version: {type: string}
+        ids:
+          type: array
+          maxItems: 20
+          items: {type: string}
+        status: {type: string}
+        note: {type: string}
+    CvssMapping:
+      type: object
+      additionalProperties: true
+      required: [version, vector]
+      properties:
+        version: {const: "4.0"}
+        vector:
+          type: string
+          pattern: "^CVSS:4\\.0/"
+        score:
+          type: [number, "null"]
+          minimum: 0
+          maximum: 10
+        status: {type: string}
+        score_note: {type: string}
+    RiskMapping:
+      type: object
+      additionalProperties: true
+      description: Mapeamento sugestivo/opcional versionado; não constitui certificação/compliance/cobertura completa.
+      properties:
+        schema_version: {const: artex.risk-mapping/v1}
+        status: {type: string, enum: [proposed, suggested, curated, user_provided, unmapped]}
+        source: {type: string}
+        asvs: {$ref: "#/components/schemas/RiskFrameworkMapping"}
+        wstg: {$ref: "#/components/schemas/RiskFrameworkMapping"}
+        cwe: {$ref: "#/components/schemas/RiskFrameworkMapping"}
+        cvss: {$ref: "#/components/schemas/CvssMapping"}
+        epss:
+          type: object
+          additionalProperties: true
+        kev:
+          type: object
+          additionalProperties: true
+        notes: {type: string}
+        limitations:
+          type: array
+          items: {type: string}
+        disclaimer: {type: string}
+        framework_versions:
+          type: object
+          additionalProperties: {type: string}
+        sources:
+          type: object
+          additionalProperties: {type: string}
+    FindingMappingUpdate:
+      type: object
+      required: [risk_mapping]
+      properties:
+        risk_mapping:
+          $ref: "#/components/schemas/RiskMapping"
+    FindingMappingResult:
+      type: object
+      required: [finding, mapping, version]
+      properties:
+        finding:
+          $ref: "#/components/schemas/Finding"
+        mapping:
+          $ref: "#/components/schemas/RiskMapping"
+        version: {type: integer}
+        snapshot_hash: {type: string}
+    ProofStrength:
+      type: object
+      required: [level, total_evidence, verified_evidence, verification_status]
+      properties:
+        level: {type: string, enum: [none, weak, moderate, strong]}
+        total_evidence: {type: integer}
+        verified_evidence: {type: integer}
+        verification_status: {type: string}
+        roles:
+          type: object
+          additionalProperties: {type: integer}
+    Remediation:
+      type: object
+      additionalProperties: true
+      properties:
+        status: {type: string}
+        verification_status: {type: string}
+        fixed: {type: boolean}
+        risk_accepted: {type: boolean}
+        retest_available: {type: boolean}
+        retest_required_for_fixed: {type: boolean}
+        last_retest_at: {type: [string, "null"]}
+        retest_outcome: {type: [string, "null"]}
+        guidance: {type: string}
+    RiskTaxonomy:
+      type: object
+      additionalProperties: true
+      required: [schema_version, framework_versions, disclaimer, limitations]
+      properties:
+        schema_version: {const: artex.risk-mapping/v1}
+        catalog_version: {type: string}
+        framework_versions:
+          type: object
+          additionalProperties: {type: string}
+        disclaimer: {type: string}
+        limitations:
+          type: array
+          items: {type: string}
+        sources:
+          type: object
+          additionalProperties: {type: string}
+        epss_kev_optional: {type: boolean}
+    PolicyDocument:
+      type: object
+      additionalProperties: true
+      description: Documento `.artex-scope.yaml` assinado (Ed25519 no bloco approval)
+    ScanRequest:
+      type: object
+      required: [policy, target, mode]
+      properties:
+        policy:
+          $ref: "#/components/schemas/PolicyDocument"
+        policy_yaml:
+          type: string
+          description: Alternativa ao objeto policy (YAML assinado em texto)
+        target:
+          type: string
+          format: uri
+          description: Origem http/https sem userinfo, query, fragment ou path além de /
+        mode:
+          type: string
+          enum: [quick, deep, root, discover]
+        discover:
+          type: object
+          additionalProperties: false
+          description: Opções do modo discover (crawl read-only same-origin limitado; somente GET; sem formulários/login/força bruta)
+          properties:
+            max_pages: {type: integer, minimum: 1, maximum: 100, default: 25}
+            max_depth: {type: integer, minimum: 0, maximum: 5, default: 2}
+        fail_on:
+          type: string
+          enum: [none, info, low, medium, high, critical]
+          default: low
+        retest_of_finding_id:
+          type: integer
+          minimum: 1
+        project:
+          type: string
+          pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+        metadata:
+          type: object
+          additionalProperties: true
+        diff_files:
+          type: array
+          maxItems: 2000
+          description: Caminhos relativos alterados no PR; restringe (nunca amplia) os probes aos recursos mapeados e permitidos pela política.
+          items:
+            type: string
+            minLength: 1
+            maxLength: 512
+        diff_patch:
+          type: string
+          maxLength: 2097152
+          description: Unified diff/patch opcional para derivar metadados/rotas alteradas no control; o conteúdo bruto não é persistido nem enviado ao LLM.
+        source_context:
+          $ref: "#/components/schemas/SourceContext"
+    SourceContext:
+      type: object
+      required: [schema_version, enabled, changed_files, mapped_paths, prioritized_routes, scope_justification, llm_context]
+      properties:
+        schema_version:
+          const: artex.source-context/v1
+        enabled: {type: boolean}
+        diff_provided: {type: boolean}
+        changed_files:
+          type: array
+          maxItems: 2000
+          items: {type: string}
+        changed_files_count: {type: integer, minimum: 0}
+        diff_summary:
+          type: object
+          additionalProperties: true
+        route_hints:
+          type: array
+          maxItems: 200
+          items: {type: string}
+        mapped_paths:
+          type: array
+          items: {type: string}
+        prioritized_routes:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            additionalProperties: true
+        scope_justification:
+          type: array
+          items:
+            type: object
+            required: [path, method, files, contracts, parameters]
+            properties:
+              path: {type: string}
+              method: {type: string}
+              files:
+                type: array
+                items: {type: string}
+              contracts:
+                type: array
+                items: {type: string}
+              parameters:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: true
+        openapi:
+          type: object
+          additionalProperties: true
+        sbom:
+          type: object
+          additionalProperties: true
+        coverage:
+          type: object
+          properties:
+            changed_endpoints: {type: integer}
+            justified_routes: {type: integer}
+            unsupported_methods: {type: integer}
+            probed: {type: integer}
+            skipped_by_policy: {type: integer}
+            skipped_by_diff: {type: integer}
+            coverage_ratio: {type: number}
+            probed_paths:
+              type: array
+              items: {type: string}
+            unsupported_examples:
+              type: array
+              items: {type: string}
+        llm_context:
+          type: object
+          additionalProperties: true
+          description: Contexto mínimo (metadados/rotas/params/componentes) sem código-fonte, diff bruto, descrições/exemplos OpenAPI ou segredos.
+        llm_context_chars: {type: integer, minimum: 0}
+        limitations:
+          type: array
+          items: {type: string}
+    DiffScope:
+      type: object
+      required: [enabled, changed_files_count, mapped_paths]
+      properties:
+        enabled:
+          type: boolean
+        changed_files_count:
+          type: integer
+          minimum: 0
+        mapped_paths:
+          type: array
+          items:
+            type: string
+    ProbeResult:
+      type: object
+      required: [path, method, outcome]
+      properties:
+        path:
+          type: string
+        method:
+          type: string
+        outcome:
+          type: string
+          enum: [ok, skipped_by_policy, error, awaiting_approval, policy_blocked]
+        http_status:
+          type: [integer, "null"]
+        bytes:
+          type: integer
+        sha256:
+          type: string
+        error:
+          type: string
+        reason:
+          type: string
+    FindingSummary:
+      type: object
+      required: [id, title, severity, verification_status, fingerprint, canonical_fingerprint, links]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        severity:
+          type: string
+          enum: [info, low, medium, high, critical]
+        status:
+          type: string
+          enum: [open, confirmed, fixed, risk_accepted]
+        verification_status:
+          type: string
+          enum: [unverified, verified, rejected, inconclusive]
+        fingerprint:
+          type: string
+          pattern: "^sha256:[0-9a-f]{64}$"
+        canonical_fingerprint:
+          type: string
+          pattern: "^sha256:[0-9a-f]{64}$"
+        fingerprint_version:
+          type: string
+        finding_class:
+          type: string
+        endpoint:
+          type: string
+        method:
+          type: string
+        baseline_state:
+          type: [string, "null"]
+          enum: [new, known, reopened, resolved, null]
+        risk_acceptance:
+          oneOf:
+            - $ref: "#/components/schemas/RiskAcceptance"
+            - type: "null"
+        version:
+          type: integer
+        evidence_count:
+          type: integer
+        verified_evidence_count:
+          type: integer
+        proof_strength:
+          $ref: "#/components/schemas/ProofStrength"
+        remediation:
+          $ref: "#/components/schemas/Remediation"
+        risk_mapping:
+          $ref: "#/components/schemas/RiskMapping"
+        links:
+          type: object
+          additionalProperties:
+            type: string
+    Scan:
+      type: object
+      required: [id, task_id, idempotency_key, correlation_id, target_url, mode, fail_on, policy_digest, scope_digest, status, exit_code, probes, summary, created_at]
+      properties:
+        id:
+          type: string
+          pattern: "^scn-[0-9a-f]{16}$"
+        task_id:
+          type: string
+        idempotency_key:
+          type: string
+        request_hash:
+          type: string
+        correlation_id:
+          type: string
+        project:
+          type: [string, "null"]
+        target_url:
+          type: string
+        target_host:
+          type: string
+        target_port:
+          type: integer
+        mode:
+          type: string
+          enum: [quick, deep, root, discover]
+        fail_on:
+          type: string
+          enum: [none, info, low, medium, high, critical]
+        policy_digest:
+          type: string
+        policy_sha256:
+          type: string
+        scope_digest:
+          type: string
+        status:
+          type: string
+          enum: [running, completed, awaiting_approval, policy_error, failed]
+        exit_code:
+          type: integer
+          enum: [0, 1, 3, 4, 5]
+        retest_of_finding_id:
+          type: [integer, "null"]
+        probes:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProbeResult"
+        summary:
+          type: object
+          additionalProperties: true
+        error:
+          type: string
+        requested_by:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        started_at:
+          type: [string, "null"]
+          format: date-time
+        finished_at:
+          type: [string, "null"]
+          format: date-time
+        idempotent_replay:
+          type: boolean
+        diff_scope:
+          $ref: "#/components/schemas/DiffScope"
+    ScanDetail:
+      allOf:
+        - $ref: "#/components/schemas/Scan"
+        - type: object
+          properties:
+            findings:
+              type: array
+              items:
+                $ref: "#/components/schemas/FindingSummary"
+    ScanReport:
+      type: object
+      required: [schema_version, scan_id, task_id, status, exit_code, mode, target_url, policy_digest, scope_digest, fail_on, probes, findings, summary, links]
+      properties:
+        schema_version:
+          type: string
+          const: artex.scan-report/v1
+        scan_id:
+          type: string
+        task_id:
+          type: string
+        status:
+          type: string
+          enum: [running, completed, awaiting_approval, policy_error, failed]
+        exit_code:
+          type: integer
+        mode:
+          type: string
+          enum: [quick, deep, root, discover]
+        target_url:
+          type: string
+        project:
+          type: [string, "null"]
+        fail_on:
+          type: string
+          enum: [none, info, low, medium, high, critical]
+        policy_digest:
+          type: string
+        policy_sha256:
+          type: string
+        scope_digest:
+          type: string
+        retest_of_finding_id:
+          type: [integer, "null"]
+        correlation_id:
+          type: string
+        idempotency_key:
+          type: string
+        requested_by:
+          type: string
+        created_at:
+          type: string
+        started_at:
+          type: [string, "null"]
+        finished_at:
+          type: [string, "null"]
+        probes:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProbeResult"
+        findings:
+          type: array
+          items:
+            $ref: "#/components/schemas/FindingSummary"
+        retest:
+          oneOf:
+            - $ref: "#/components/schemas/RetestResult"
+            - type: "null"
+        baseline:
+          $ref: "#/components/schemas/BaselineContext"
+        summary:
+          type: object
+          required: [findings_count, by_severity, fail_on, gate_failed]
+          properties:
+            findings_count:
+              type: integer
+            by_severity:
+              type: object
+              additionalProperties:
+                type: integer
+            fail_on:
+              type: string
+            gate_failed:
+              type: boolean
+            skipped_by_policy:
+              type: integer
+            skipped_by_diff:
+              type: integer
+            approval_id:
+              type: [string, "null"]
+            diff_scope:
+              $ref: "#/components/schemas/DiffScope"
+            baseline:
+              $ref: "#/components/schemas/BaselineContext"
+            retest:
+              $ref: "#/components/schemas/RetestResult"
+        links:
+          type: object
+          additionalProperties:
+            type: string
+        bundle_available:
+          type: boolean
+        diff_scope:
+          $ref: "#/components/schemas/DiffScope"
+        source_context:
+          oneOf:
+            - $ref: "#/components/schemas/SourceContext"
+            - type: "null"
+        risk_taxonomy:
+          $ref: "#/components/schemas/RiskTaxonomy"
+        error:
+          type: string
+    ExecutionCreate:
+      type: object
+      required: [task_id, run_ids, provider, model, tool_versions]
+      properties:
+        task_id:
+          type: string
+        project:
+          type: [string, "null"]
+        run_ids:
+          type: array
+          minItems: 1
+          items:
+            type: string
+        provider:
+          type: string
+        model:
+          type: string
+        prompt:
+          type: string
+        prompt_hash:
+          type: string
+        scope_digest:
+          type: string
+        tool_versions:
+          type: object
+          additionalProperties:
+            type: string
+        started_at:
+          type: string
+        finished_at:
+          type: string
+        metadata:
+          type: object
+          additionalProperties: true
+    FindingCreate:
+      type: object
+      required: [task_id, title, severity]
+      properties:
+        task_id:
+          type: string
+        project:
+          type: [string, "null"]
+        title:
+          type: string
+        severity:
+          type: string
+          enum: [info, low, medium, high, critical]
+        description:
+          type: string
+        risk_mapping:
+          $ref: "#/components/schemas/RiskMapping"
+        target_origin:
+          type: string
+          description: Origem normalizada usada no fingerprint canônico
+        finding_class:
+          type: string
+          description: "Classe/regra canônica (ex.: artex/health-disclosure)"
+        endpoint:
+          type: string
+        method:
+          type: string
+          default: GET
+        parameter:
+          type: string
+        asset:
+          type: string
+        expected_http_status:
+          type: integer
+        verification_recipe:
+          $ref: "#/components/schemas/VerificationRecipe"
+    EvidenceCreate:
+      type: object
+      properties:
+        role:
+          type: string
+          enum: [baseline, proof, verification, supporting]
+          default: proof
+        request:
+          type: string
+        request_b64:
+          type: string
+        response:
+          type: string
+        response_b64:
+          type: string
+        quotes:
+          type: array
+          items:
+            type: string
+        verification_status:
+          type: string
+          enum: [unverified, verified, rejected, inconclusive]
+        verification_note:
+          type: string
+        metadata:
+          type: object
+          additionalProperties: true
+    Evidence:
+      type: object
+      required: [id, finding_id, version, role, request, response, quotes, quotes_hash, verification_status, redacted, created_at]
+      properties:
+        id:
+          type: string
+        finding_id:
+          type: string
+        version:
+          type: integer
+        role:
+          type: string
+        request:
+          type: object
+          properties:
+            path: {type: string}
+            sha256: {type: string}
+            size: {type: integer}
+        response:
+          type: object
+          properties:
+            path: {type: string}
+            sha256: {type: string}
+            size: {type: integer}
+        quotes:
+          type: array
+          items:
+            type: string
+        quotes_hash:
+          type: string
+        verification_status:
+          type: string
+        verification_note:
+          type: string
+        redacted:
+          type: boolean
+        created_at:
+          type: string
+    Finding:
+      type: object
+      required: [id, task_id, title, severity, status, verification_status, fingerprint, version, created_at, updated_at, evidence]
+      properties:
+        id:
+          type: string
+        task_id:
+          type: string
+        project:
+          type: [string, "null"]
+        title:
+          type: string
+        severity:
+          type: string
+        description:
+          type: string
+        status:
+          type: string
+          enum: [open, confirmed, fixed, risk_accepted]
+        effective_status:
+          type: string
+          enum: [open, confirmed, fixed, risk_accepted]
+        verification_status:
+          type: string
+        verification_note:
+          type: string
+        fingerprint:
+          type: string
+          description: Fingerprint legado imutável do bundle de evidência (task/finding/título)
+        canonical_fingerprint:
+          type: string
+          pattern: "^sha256:[0-9a-f]{64}$"
+        fingerprint_version:
+          type: string
+        target_origin:
+          type: string
+        finding_class:
+          type: string
+        endpoint:
+          type: string
+        method:
+          type: string
+        parameter:
+          type: string
+        asset:
+          type: string
+        verification_recipe:
+          $ref: "#/components/schemas/VerificationRecipe"
+        risk_acceptance:
+          oneOf:
+            - $ref: "#/components/schemas/RiskAcceptance"
+            - type: "null"
+        risk_mapping:
+          $ref: "#/components/schemas/RiskMapping"
+        proof_strength:
+          $ref: "#/components/schemas/ProofStrength"
+        remediation:
+          $ref: "#/components/schemas/Remediation"
+        reopened_count:
+          type: integer
+        first_seen_at:
+          type: string
+        last_seen_at:
+          type: string
+        last_retest_at:
+          type: [string, "null"]
+        occurrences:
+          type: array
+          items:
+            $ref: "#/components/schemas/FindingOccurrence"
+        occurrences_count:
+          type: integer
+        issue_links:
+          type: array
+          items:
+            $ref: "#/components/schemas/FindingIssueLink"
+        deduplicated:
+          type: boolean
+        version:
+          type: integer
+        created_at:
+          type: string
+        updated_at:
+          type: string
+        evidence:
+          type: array
+          items:
+            $ref: "#/components/schemas/Evidence"
+        versions:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+    FindingVerify:
+      type: object
+      required: [verification_status]
+      properties:
+        verification_status:
+          type: string
+          enum: [verified, rejected, inconclusive]
+        note:
+          type: string
+    VerificationRecipe:
+      type: object
+      description: Receita canônica de verificação armazenada para reteste automático
+      properties:
+        schema:
+          type: string
+          const: artex.verification-recipe/v1
+        fingerprint_version:
+          type: string
+        kind:
+          type: string
+          const: http_probe
+        finding_class:
+          type: string
+        target_origin:
+          type: string
+        endpoint:
+          type: string
+        method:
+          type: string
+          enum: [GET, HEAD]
+        parameter:
+          type: string
+        asset:
+          type: string
+        expected_http_status:
+          type: integer
+    RiskAcceptance:
+      type: object
+      required: [owner, justification, compensation, expires_at]
+      properties:
+        owner:
+          type: string
+        justification:
+          type: string
+        compensation:
+          type: string
+          description: Compensação/mitigação aprovada para o risco aceito
+        expires_at:
+          type: string
+          format: date-time
+        accepted_by:
+          type: string
+        accepted_at:
+          type: [string, "null"]
+          format: date-time
+        active:
+          type: boolean
+        expired:
+          type: boolean
+    FindingOccurrence:
+      type: object
+      required: [id, finding_id, task_id, kind, outcome, actor, observed_at]
+      properties:
+        id:
+          type: string
+        finding_id:
+          type: string
+        task_id:
+          type: string
+        scan_id:
+          type: [string, "null"]
+        evidence_id:
+          type: [string, "null"]
+        kind:
+          type: string
+          enum: [observation, retest, status_transition]
+        outcome:
+          type: string
+        scan_mode:
+          type: string
+        correlation_id:
+          type: string
+        actor:
+          type: string
+        details:
+          type: object
+          additionalProperties: true
+        observed_at:
+          type: string
+          format: date-time
+    FindingStatusRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [open, confirmed, fixed, risk_accepted]
+        owner:
+          type: string
+        justification:
+          type: string
+        compensation:
+          type: string
+          description: Obrigatória para risk_accepted (mitigação/compensação aprovada)
+        expires_at:
+          type: string
+          format: date-time
+        evidence_id:
+          type: integer
+          minimum: 1
+        note:
+          type: string
+    FindingStatusResult:
+      type: object
+      required: [finding, status_after]
+      properties:
+        finding:
+          $ref: "#/components/schemas/Finding"
+        occurrence:
+          $ref: "#/components/schemas/FindingOccurrence"
+        status_after:
+          type: string
+          enum: [open, confirmed, fixed, risk_accepted]
+    RetestResult:
+      type: object
+      required: [finding_id, outcome, verified_evidence]
+      properties:
+        finding_id:
+          type: string
+        outcome:
+          type: string
+          enum: [fixed, still_reproducible, cannot_confirm]
+        status_after:
+          type: string
+        evidence_id:
+          type: [string, "null"]
+        recipe_version:
+          type: string
+        reason:
+          type: string
+        verified_evidence:
+          type: boolean
+    BaselineCreate:
+      type: object
+      required: [project]
+      properties:
+        project:
+          type: string
+          pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+        note:
+          type: string
+    BaselineItem:
+      type: object
+      required: [finding_id, canonical_fingerprint, fingerprint_version, status]
+      properties:
+        finding_id:
+          type: string
+        canonical_fingerprint:
+          type: string
+          pattern: "^sha256:[0-9a-f]{64}$"
+        fingerprint_version:
+          type: string
+        finding_class:
+          type: string
+        endpoint:
+          type: string
+        method:
+          type: string
+        severity:
+          type: string
+        status:
+          type: string
+        verification_status:
+          type: string
+        reopened_count:
+          type: integer
+        first_seen_at:
+          type: string
+        last_seen_at:
+          type: string
+    BaselineComparison:
+      type: object
+      required: [new, known, reopened, resolved, counts]
+      properties:
+        new:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        known:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        reopened:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        resolved:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        counts:
+          type: object
+          required: [new, known, reopened, resolved]
+          properties:
+            new: {type: integer}
+            known: {type: integer}
+            reopened: {type: integer}
+            resolved: {type: integer}
+    BaselineContext:
+      type: object
+      required: [enabled, states, counts]
+      properties:
+        enabled:
+          type: boolean
+        project:
+          type: string
+        baseline_id:
+          type: string
+        baseline_sha256:
+          type: string
+        created_at:
+          type: string
+        states:
+          type: object
+          additionalProperties:
+            type: string
+            enum: [new, known, reopened, resolved]
+        counts:
+          type: object
+          required: [new, known, reopened, resolved]
+          properties:
+            new: {type: integer}
+            known: {type: integer}
+            reopened: {type: integer}
+            resolved: {type: integer}
+    Baseline:
+      type: object
+      required: [id, project, schema_version, fingerprint_version, items, item_count, baseline_sha256, created_at, created_by]
+      properties:
+        id:
+          type: string
+        project:
+          type: string
+        schema_version:
+          type: string
+          const: artex.finding-baseline/v1
+        fingerprint_version:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BaselineItem"
+        item_count:
+          type: integer
+        baseline_sha256:
+          type: string
+        note:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        created_by:
+          type: string
+        comparison:
+          $ref: "#/components/schemas/BaselineComparison"
+    EvidenceGcRequest:
+      type: object
+      properties:
+        retention_days:
+          type: integer
+          minimum: 1
+          maximum: 36500
+        dry_run:
+          type: boolean
+          default: false
+        task_id:
+          type: string
+    NotificationChannelCreate:
+      type: object
+      required: [name, kind, config]
+      properties:
+        name:
+          type: string
+          pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+        kind:
+          type: string
+          enum: [webhook, slack, teams, email]
+        config:
+          type: object
+          additionalProperties: true
+          description: URL/segredo SMTP (cifrado em repouso; nunca retornado em claro)
+        events:
+          type: array
+          items:
+            type: string
+            enum: [finding.created, finding.critical, finding.status_changed, finding.risk_accepted, finding.risk_expiring, finding.risk_expired, finding.sla_breached]
+        enabled:
+          type: boolean
+          default: true
+        project_filter:
+          type: [string, "null"]
+        rate_limit_per_minute:
+          type: integer
+          minimum: 1
+          maximum: 600
+          default: 30
+    NotificationChannel:
+      type: object
+      required: [id, name, kind, enabled, events, config_masked]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        kind: {type: string}
+        enabled: {type: boolean}
+        events:
+          type: array
+          items: {type: string}
+        project_filter: {type: [string, "null"]}
+        rate_limit_per_minute: {type: integer}
+        config_masked:
+          type: object
+          additionalProperties: true
+        created_by: {type: string}
+        created_at: {type: string}
+        updated_at: {type: string}
+    IssueIntegrationCreate:
+      type: object
+      required: [name, provider, base_url, repository, config]
+      properties:
+        name:
+          type: string
+          pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+        provider:
+          type: string
+          enum: [github, gitlab]
+        base_url:
+          type: string
+        repository:
+          type: string
+        config:
+          type: object
+          additionalProperties: true
+          description: token/labels/timeout (token cifrado em repouso e mascarado)
+        events:
+          type: array
+          items: {type: string}
+        enabled:
+          type: boolean
+          default: true
+        project_filter:
+          type: [string, "null"]
+        close_on_fixed:
+          type: boolean
+          default: true
+        rate_limit_per_minute:
+          type: integer
+          minimum: 1
+          maximum: 600
+          default: 30
+    IssueIntegration:
+      type: object
+      required: [id, name, provider, base_url, repository, enabled, events, config_masked]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        provider: {type: string}
+        base_url: {type: string}
+        repository: {type: string}
+        enabled: {type: boolean}
+        events:
+          type: array
+          items: {type: string}
+        project_filter: {type: [string, "null"]}
+        close_on_fixed: {type: boolean}
+        rate_limit_per_minute: {type: integer}
+        config_masked:
+          type: object
+          additionalProperties: true
+        created_by: {type: string}
+        created_at: {type: string}
+        updated_at: {type: string}
+    NotificationOutboxEvent:
+      type: object
+      required: [id, kind, target_id, event_id, event_type, status, attempts, created_at]
+      properties:
+        id: {type: string}
+        kind:
+          type: string
+          enum: [channel, issue]
+        target_id: {type: string}
+        event_id: {type: string}
+        event_type: {type: string}
+        finding_id: {type: [string, "null"]}
+        payload:
+          type: object
+          additionalProperties: true
+          description: Snapshot sanitizado do evento (sem URL/token/segredo)
+        status:
+          type: string
+          enum: [pending, delivered, dead_letter]
+        attempts: {type: integer}
+        max_attempts: {type: integer}
+        next_attempt_at: {type: string}
+        last_error: {type: string}
+        created_at: {type: string}
+        updated_at: {type: string}
+        delivered_at: {type: [string, "null"]}
+    FindingIssueLink:
+      type: object
+      required: [id, finding_id, integration_id, provider, external_id, issue_url, state]
+      properties:
+        id: {type: string}
+        finding_id: {type: string}
+        integration_id: {type: string}
+        integration_name: {type: string}
+        provider:
+          type: string
+          enum: [github, gitlab]
+        external_id: {type: string}
+        issue_url: {type: string}
+        state:
+          type: string
+          enum: [open, closed]
+        last_synced_at: {type: [string, "null"]}
+        created_at: {type: string}
+        updated_at: {type: string}
+    UsageTotals:
+      type: object
+      required: [input_tokens, output_tokens, tokens, turns, requests, cost_micros, cost_usd, rows, cost_estimated]
+      properties:
+        input_tokens: {type: integer}
+        output_tokens: {type: integer}
+        tokens: {type: integer}
+        turns: {type: integer}
+        requests: {type: integer}
+        cost_micros: {type: integer}
+        cost_usd: {type: number}
+        rows: {type: integer}
+        cost_estimated: {type: boolean}
+    UsageDailyRow:
+      type: object
+      required: [day, project, model, source, input_tokens, output_tokens, tokens, turns, requests, cost_micros, cost_usd, cost_estimated]
+      properties:
+        day: {type: string, format: date}
+        project: {type: string}
+        model: {type: string}
+        source: {type: string, enum: [llm, scan, gateway]}
+        input_tokens: {type: integer}
+        output_tokens: {type: integer}
+        tokens: {type: integer}
+        turns: {type: integer}
+        requests: {type: integer}
+        cost_micros: {type: integer}
+        cost_usd: {type: number}
+        cost_estimated: {type: boolean}
+        updated_at: {type: string}
+    UsageSummary:
+      type: object
+      required: [schema_version, filters, totals, by_task, by_project, by_model, by_source, daily]
+      properties:
+        schema_version:
+          const: artex.usage-ledger/v1
+        filters:
+          type: object
+          additionalProperties: true
+        totals:
+          $ref: "#/components/schemas/UsageTotals"
+        by_task:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        by_project:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        by_model:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        by_source:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        daily:
+          type: array
+          items:
+            $ref: "#/components/schemas/UsageDailyRow"
+    GatewayUsageRecord:
+      type: object
+      required: [call_id, model, input_tokens, output_tokens, cost_micros]
+      properties:
+        call_id: {type: string}
+        task_id: {type: [string, "null"]}
+        project: {type: string}
+        model: {type: string}
+        input_tokens: {type: integer, minimum: 0}
+        output_tokens: {type: integer, minimum: 0}
+        turns: {type: integer, minimum: 0}
+        requests: {type: integer, minimum: 0}
+        cost_micros: {type: integer, minimum: 0}
+        cost_estimated: {type: boolean}
+        metadata:
+          type: object
+          additionalProperties: true
+          description: Allowlist sanitizada (provider, profile, classification, route_reason, fallback_count, redaction_total, redaction_categories, status)
+    GatewayUsageResult:
+      type: object
+      required: [schema_version, recorded, duplicate, source, source_id, call_id, tokens, cost_micros]
+      properties:
+        schema_version: {type: string}
+        recorded: {type: boolean}
+        duplicate: {type: boolean}
+        source: {const: gateway}
+        source_id: {type: string}
+        call_id: {type: string}
+        task_id: {type: [string, "null"]}
+        project: {type: string}
+        model: {type: string}
+        tokens: {type: integer}
+        cost_micros: {type: integer}
+        metadata:
+          type: object
+          additionalProperties: true
+    PolicyEvaluateRequest:
+      type: object
+      required: [action_type]
+      properties:
+        action_type:
+          type: string
+          enum: [shell, http]
+        task_id:
+          type: string
+        argv:
+          type: array
+          items:
+            type: string
+        workdir:
+          type: string
+        host:
+          type: string
+        port:
+          type: integer
+        method:
+          type: string
+        path:
+          type: string
+        policy_digest:
+          type: string
+    SarifDocument:
+      type: object
+      required: [version, runs]
+      properties:
+        "$schema":
+          type: string
+        version:
+          type: string
+          const: "2.1.0"
+        runs:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: true
+      additionalProperties: true
+    OcsfEvent:
+      type: object
+      description: Evento OCSF 1.10 API Activity (6003) com perfil security_control e correlação em unmapped.artex; validável por schemas/ocsf-1.10-artex-profile.schema.json.
+      required: [class_uid, class_name, category_uid, category_name, activity_id, type_uid, time, metadata, severity_id, status_id, action_id, disposition_id, actor, api, src_endpoint, unmapped]
+      properties:
+        class_uid:
+          type: integer
+          const: 6003
+        class_name:
+          type: string
+          const: API Activity
+        category_uid:
+          type: integer
+          const: 6
+        category_name:
+          type: string
+          const: Application Activity
+        activity_id:
+          type: integer
+          minimum: 1
+          maximum: 5
+        type_uid:
+          type: integer
+        time:
+          type: integer
+        metadata:
+          type: object
+          additionalProperties: true
+        unmapped:
+          type: object
+          additionalProperties: true
+      additionalProperties: true
+security:
+  - bearerAuth: []

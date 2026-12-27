@@ -1,0 +1,74 @@
+apiVersion: artex.security/v1
+kind: ScopePolicy
+metadata:
+  name: fictional-web-app
+  project: artex-pentest-lab
+  owner: appsec-engineering
+  ticket: LAB-0002
+  description: Exemplo com múltiplos hosts, portas, paths, métodos, CIDR e regras de negação. Todos os alvos são fictícios.
+  validFrom: "2026-12-22T00:00:00Z"
+  expiresAt: "2026-12-31T23:59:59Z"
+spec:
+  defaultAction: deny
+  targets:
+    - id: portal-web
+      type: domain
+      value: Portal.Example.Test.
+      ports: [80, 443]
+      paths: ["/", "/login", "/api/public/*"]
+      methods: [GET, HEAD, POST]
+    - id: tenant-apps
+      type: wildcard_domain
+      value: "*.apps.example.test"
+      ports: [443, 8443]
+      paths: ["/api/*"]
+      methods: [GET, HEAD, POST, PATCH]
+    - id: staging-net
+      type: cidr
+      value: 198.51.100.0/24
+      ports: [8080, 8443]
+  deny:
+    - id: internal-suffix
+      type: domain_suffix
+      value: internal.example.test
+      reason: hosts internos fora do escopo deste engajamento
+    - id: ssh
+      type: port
+      value: 22
+      reason: SSH não faz parte deste escopo
+    - id: no-delete
+      type: path
+      value: "/*"
+      methods: [DELETE]
+      reason: método destrutivo proibido
+    - id: metadata
+      type: ip
+      value: 169.254.169.254
+      reason: metadata
+  window:
+    start: "2026-12-22T00:00:00Z"
+    end: "2026-12-23T00:00:00Z"
+  limits:
+    requestsPerSecond: 10
+    maxConcurrent: 4
+    maxRequestBodyBytes: 131072
+    budgets:
+      tokens: 150000
+      turns: 12
+      costUsd: 2.50
+      wallClockSeconds: 600
+  credentials:
+    - name: demo-user
+      ref: secret://lab/fictional-web/demo-user
+  forbiddenActions:
+    - destructive_write
+    - denial_of_service
+    - persistence
+    - lateral_movement
+    - data_exfiltration
+    - credential_harvesting
+  approvers:
+    - soneylegal
+  redirects:
+    maxHops: 2
+    revalidate: true

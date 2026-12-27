@@ -1,0 +1,14 @@
+# Exemplo de pipeline GitLab CI consumindo o template ARTEX.
+# Copie ci/gitlab/artex-scan.yml para o repositório do caller ou use include remoto
+# apontando para o projeto/ref pinado (SHA completo) em ARTEX_TOOL_REF.
+include:
+  - local: "ci/gitlab/artex-scan.yml"
+
+stages:
+  - test
+
+variables:
+  ARTEX_OUTPUT_DIR: "artex-results"
+  # ARTEX_TOOL_REF deve ser definido como variável protegida com SHA completo de 40 hex.
+  # ARTEX_CONTROL_URL, ARTEX_TARGET e ARTEX_POLICY também ficam em CI/CD Variables.
+  # ARTEX_CONTROL_TOKEN deve ser masked + protected.

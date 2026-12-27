@@ -1,0 +1,109 @@
+// Jenkinsfile de referência ARTEX (Issue #16).
+// Requer: Python 3.10+, git, credential string "artex-control-token" (service token,
+// nunca chave LLM) e variáveis/parâmetros abaixo. O pipeline usa o mesmo
+// scripts/ci_pipeline.py dos templates GitHub/GitLab.
+pipeline {
+  agent any
+  options {
+    timeout(time: 45, unit: 'MINUTES')
+    disableConcurrentBuilds()
+    buildDiscarder(logRotator(numToKeepStr: '14'))
+    timestamps()
+  }
+  parameters {
+    choice(name: 'SCAN_MODE', choices: ['quick', 'deep'], description: 'quick para PR/diff; deep para manual/agendado')
+    booleanParam(name: 'SCOPE_FROM_DIFF', defaultValue: true, description: 'Restringe probes quick aos recursos mapeados do diff')
+    booleanParam(name: 'FAIL_ON_FINDINGS', defaultValue: true, description: 'Reprovar build quando exit code=3 (achados >= FAIL_ON)')
+    choice(name: 'FAIL_ON', choices: ['low', 'medium', 'high', 'critical', 'none', 'info'], description: 'Severidade mínima do gate de achados')
+    string(name: 'ARTEX_CONTROL_URL', defaultValue: '', description: 'URL do control gateway (ex. https://artex-control.example)')
+    string(name: 'ARTEX_TARGET', defaultValue: '', description: 'Origem do alvo autorizado (http/https, sem credenciais/path)')
+    string(name: 'POLICY_PATH', defaultValue: '.artex/signed-policy.yaml', description: 'Política assinada no workspace')
+    string(name: 'ARTEX_TOOL_REPO', defaultValue: 'https://github.com/soneylegal/artex-devsecops.git', description: 'Repositório da ferramenta ARTEX')
+    string(name: 'ARTEX_TOOL_REF', defaultValue: '', description: 'SHA completo de 40 hex do commit da ferramenta')
+    string(name: 'DIFF_BASE', defaultValue: 'origin/main', description: 'Base git para diff (quando SCOPE_FROM_DIFF=true)')
+    string(name: 'TOKEN_CREDENTIALS_ID', defaultValue: 'artex-control-token', description: 'Jenkins Credentials ID (Secret text) do service token')
+  }
+  environment {
+    ARTEX_POLICY = "${params.POLICY_PATH}"
+    ARTEX_FAIL_ON = "${params.FAIL_ON}"
+    ARTEX_OUTPUT_DIR = "artex-results"
+  }
+  stages {
+    stage('Validate inputs') {
+      steps {
+        sh '''#!/bin/bash
+set -euo pipefail
+printf '%s' "${ARTEX_TOOL_REF:-}" | grep -Eq '^[0-9a-f]{40}$' || { echo "ARTEX_TOOL_REF must be a full 40-char commit SHA" >&2; exit 1; }
+test -n "${ARTEX_CONTROL_URL:-}" || { echo "ARTEX_CONTROL_URL is required" >&2; exit 1; }
+test -n "${ARTEX_TARGET:-}" || { echo "ARTEX_TARGET is required" >&2; exit 1; }
+'''
+      }
+    }
+    stage('ARTEX scan') {
+      steps {
+        withCredentials([string(credentialsId: params.TOKEN_CREDENTIALS_ID, variable: 'ARTEX_CONTROL_TOKEN')]) {
+          sh '''#!/bin/bash
+set -euo pipefail
+rm -rf .artex-tool
+git clone --quiet "$ARTEX_TOOL_REPO" .artex-tool
+git -C .artex-tool checkout --quiet "$ARTEX_TOOL_REF"
+python3 -m pip install --no-cache-dir --disable-pip-version-check --requirement .artex-tool/requirements-cli.txt
+out="$ARTEX_OUTPUT_DIR"
+mkdir -p "$out"
+set --
+if [ "${SCOPE_FROM_DIFF:-false}" = "true" ]; then
+  base="${DIFF_BASE:-origin/main}"
+  if [ -z "$base" ] || ! git diff --name-only "$base...HEAD" > "$out/diff-files.txt"; then
+    echo "diff base unavailable; refusing full scan with SCOPE_FROM_DIFF=true" >&2
+    echo 4 > "$out/exit-code.txt"
+    exit 0
+  fi
+  set -- --diff-files-file "$out/diff-files.txt"
+fi
+if [ -n "${ARTEX_DIFF_PATCH_FILE:-}" ]; then set -- "$@" --diff-patch-file "$ARTEX_DIFF_PATCH_FILE"; fi
+if [ -n "${ARTEX_OPENAPI_FILE:-}" ]; then set -- "$@" --openapi-file "$ARTEX_OPENAPI_FILE"; fi
+if [ -n "${ARTEX_SBOM_FILE:-}" ]; then set -- "$@" --sbom-file "$ARTEX_SBOM_FILE"; fi
+set +e
+python3 .artex-tool/scripts/ci_pipeline.py \
+  --control-url "$ARTEX_CONTROL_URL" \
+  --policy "$ARTEX_POLICY" \
+  --target "$ARTEX_TARGET" \
+  --mode "$SCAN_MODE" \
+  --fail-on "$ARTEX_FAIL_ON" \
+  --output-dir "$out" \
+  --idempotency-key "jenkins-${BUILD_NUMBER}-${SCAN_MODE}" \
+  --correlation-id "jenkins-${BUILD_NUMBER}" \
+  "$@"
+code=$?
+set -e
+echo "$code" > "$out/exit-code.txt"
+exit 0
+'''
+        }
+        script {
+          def raw = sh(script: 'cat artex-results/exit-code.txt 2>/dev/null || echo 1', returnStdout: true).trim()
+          def code = 1
+          try { code = raw as int } catch (Exception ignored) { code = 1 }
+          currentBuild.description = "ARTEX ${params.SCAN_MODE}: exit ${code}"
+          if (code == 3) {
+            if (params.FAIL_ON_FINDINGS) {
+              error("ARTEX findings gate failed (exit 3): findings at/above fail-on=${params.FAIL_ON} — operational execution OK")
+            }
+            echo "ARTEX findings at/above gate (exit 3); FAIL_ON_FINDINGS=false, build not failed"
+          } else if (code == 4) {
+            error("ARTEX policy/scope error (exit 4) — fail-closed")
+          } else if (code == 5) {
+            error("ARTEX human approval required by policy (exit 5)")
+          } else if (code != 0) {
+            error("ARTEX operational/usage failure (exit ${code}) — not a findings result")
+          }
+        }
+      }
+    }
+  }
+  post {
+    always {
+      archiveArtifacts artifacts: 'artex-results/**', allowEmptyArchive: true, fingerprint: true
+    }
+  }
+}

@@ -1,0 +1,56 @@
+[
+  {
+    "id": "Q-2026-0101",
+    "broker_id": "BRK-1042",
+    "customer": "Northwind Logistics LLC",
+    "coverage": "Commercial Auto",
+    "premium": 18400,
+    "status": "pending",
+    "created_at": "2026-09-22"
+  },
+  {
+    "id": "Q-2026-0102",
+    "broker_id": "BRK-1088",
+    "customer": "Blue Harbor Foods",
+    "coverage": "Property All Risk",
+    "premium": 27500,
+    "status": "bound",
+    "created_at": "2026-09-24"
+  },
+  {
+    "id": "Q-2026-0103",
+    "broker_id": "BRK-1131",
+    "customer": "Cedarline Builders",
+    "coverage": "General Liability",
+    "premium": 12900,
+    "status": "pending",
+    "created_at": "2026-09-28"
+  },
+  {
+    "id": "Q-2026-0104",
+    "broker_id": "BRK-1042",
+    "customer": "Lakeshore Marine Supply",
+    "coverage": "Inland Marine",
+    "premium": 9800,
+    "status": "quoted",
+    "created_at": "2026-10-01"
+  },
+  {
+    "id": "Q-2026-0105",
+    "broker_id": "BRK-1179",
+    "customer": "Summit Ridge Hospitality",
+    "coverage": "Umbrella",
+    "premium": 21400,
+    "status": "pending",
+    "created_at": "2026-10-03"
+  },
+  {
+    "id": "Q-2026-0106",
+    "broker_id": "BRK-1088",
+    "customer": "Orchid Manufacturing Co.",
+    "coverage": "Workers Compensation",
+    "premium": 33600,
+    "status": "bound",
+    "created_at": "2026-10-04"
+  }
+]

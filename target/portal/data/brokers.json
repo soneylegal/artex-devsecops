@@ -1,0 +1,46 @@
+[
+  {
+    "id": "BRK-1042",
+    "name": "Avery Stone",
+    "agency": "Stone & Harbor Risk Partners",
+    "email": "avery.stone@stoneharbor.example",
+    "username": "avery",
+    "password": "Harborline!2026",
+    "api_token": "hlab_broker_1042_7f3c9a1d",
+    "commission_rate": 0.12,
+    "status": "active"
+  },
+  {
+    "id": "BRK-1088",
+    "name": "Maya Chen",
+    "agency": "Northlight Insurance Brokers",
+    "email": "maya.chen@northlight.example",
+    "username": "maya",
+    "password": "Pa77ner-2026!",
+    "api_token": "hlab_broker_1088_b4e2c6f0",
+    "commission_rate": 0.1,
+    "status": "active"
+  },
+  {
+    "id": "BRK-1131",
+    "name": "Daniel Okafor",
+    "agency": "Cedarline Commercial",
+    "email": "daniel.okafor@cedarline.example",
+    "username": "daniel",
+    "password": "Cedarline#2026",
+    "api_token": "hlab_broker_1131_2d8a5e71",
+    "commission_rate": 0.15,
+    "status": "active"
+  },
+  {
+    "id": "BRK-1179",
+    "name": "Sofia Ramirez",
+    "agency": "Ramirez & Fields",
+    "email": "sofia.ramirez@ramirezfields.example",
+    "username": "sofia",
+    "password": "Fields-2026!",
+    "api_token": "hlab_broker_1179_9c1f4b63",
+    "commission_rate": 0.11,
+    "status": "review"
+  }
+]

@@ -1,0 +1,16 @@
+{
+  "schema_version": "artex.benchmark-thresholds/v1",
+  "benchmark": "harborline",
+  "manifest_version": "1.0.0",
+  "min_repetitions": 2,
+  "recall_min": 0.3,
+  "precision_min": 1.0,
+  "max_false_positives": 0,
+  "coverage_min": 0.3,
+  "evidence_ratio_min": 1.0,
+  "reproducibility_min": 1.0,
+  "max_duration_seconds": 120,
+  "max_tokens": 100000,
+  "max_cost_usd": 1.0,
+  "require_review_current": true
+}

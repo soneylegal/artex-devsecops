@@ -1,0 +1,204 @@
+name: artex-lab
+
+# Laboratorio isolado inspirado na demo do video.
+# - Rede lab-artex: 10.66.0.0/24, internal=true (sem rota para a internet).
+# - Rede setup: apenas o gw-llm participa; e a unica saida externa do lab.
+# - Console do ARTEX e Kibana ficam publicados somente em 127.0.0.1.
+
+services:
+  postgres:
+    image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
+    hostname: postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: artex
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD em .env}
+      POSTGRES_DB: artex
+      TZ: UTC
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    networks:
+      lab-artex:
+        ipv4_address: 10.66.0.11
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U artex -d artex"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  gw-llm:
+    build: ./gw
+    image: artex-lab/gw-llm:1.0
+    hostname: gw-llm
+    restart: unless-stopped
+    environment:
+      DEEPSEEK_API_BASE: ${DEEPSEEK_API_BASE:-https://api.deepseek.com}
+      DEEPSEEK_API_KEY_FILE: /run/secrets/deepseek_api_key
+      DEEPSEEK_MODEL: ${ARTEX_LLM_MODEL:-deepseek-flash}
+      WEB_PROXY_ENABLED: ${WEB_PROXY_ENABLED:-1}
+      WEB_PROXY_ALLOW: ${WEB_PROXY_ALLOW:-duckduckgo.com,nvd.nist.gov,github.com,raw.githubusercontent.com,gist.github.com,exploit-db.com,packetstormsecurity.com,research.checkpoint.com,arxiv.org}
+      MAX_UPLOAD_BYTES: ${MAX_UPLOAD_BYTES:-65536}
+      ARTEX_GATEWAY_METRICS_TOKEN: ${ARTEX_GATEWAY_METRICS_TOKEN:-}
+      ARTEX_GATEWAY_PRICE_INPUT_PER_M: ${ARTEX_GATEWAY_PRICE_INPUT_PER_M:-0.27}
+      ARTEX_GATEWAY_PRICE_OUTPUT_PER_M: ${ARTEX_GATEWAY_PRICE_OUTPUT_PER_M:-1.10}
+      ARTEX_OTEL_ENABLED: ${ARTEX_OTEL_ENABLED:-0}
+      ARTEX_OTEL_ENDPOINT: ${ARTEX_OTEL_ENDPOINT:-http://otel-collector:4318/v1/traces}
+      ARTEX_OTEL_TIMEOUT: ${ARTEX_OTEL_TIMEOUT:-2}
+      ARTEX_GATEWAY_CONTROL_URL: ${ARTEX_GATEWAY_CONTROL_URL:-}
+      ARTEX_GATEWAY_CONTROL_TOKEN: ${ARTEX_GATEWAY_CONTROL_TOKEN:-}
+      ARTEX_GATEWAY_BUDGET_FAIL_CLOSED: ${ARTEX_GATEWAY_BUDGET_FAIL_CLOSED:-1}
+      ARTEX_GATEWAY_REQUIRE_CLIENT_TOKEN: ${ARTEX_GATEWAY_REQUIRE_CLIENT_TOKEN:-0}
+      ARTEX_GATEWAY_CLIENT_TOKENS: ${ARTEX_GATEWAY_CLIENT_TOKENS:-}
+      ARTEX_GATEWAY_CLIENT_TOKENS_FILE: ${ARTEX_GATEWAY_CLIENT_TOKENS_FILE:-}
+      ARTEX_GATEWAY_PROFILES: ${ARTEX_GATEWAY_PROFILES:-}
+      ARTEX_GATEWAY_PROFILES_FILE: ${ARTEX_GATEWAY_PROFILES_FILE:-}
+      ARTEX_GATEWAY_POLICY: ${ARTEX_GATEWAY_POLICY:-}
+      ARTEX_GATEWAY_POLICY_FILE: ${ARTEX_GATEWAY_POLICY_FILE:-}
+      ARTEX_GATEWAY_DECISION_LEDGER_PATH: ${ARTEX_GATEWAY_DECISION_LEDGER_PATH:-}
+      ARTEX_GATEWAY_HEALTH_COOLDOWN: ${ARTEX_GATEWAY_HEALTH_COOLDOWN:-15}
+      ARTEX_GATEWAY_AUTH_CACHE_TTL: ${ARTEX_GATEWAY_AUTH_CACHE_TTL:-5}
+      TZ: UTC
+    secrets:
+      - deepseek_api_key
+    networks:
+      lab-artex:
+        ipv4_address: 10.66.0.2
+      setup: {}
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  artex:
+    build: ./artex
+    image: artex-lab/artex:f9642c1-hardened
+    hostname: artex
+    restart: unless-stopped
+    environment:
+      ARTEX_PG_DSN: postgres://artex:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD em .env}@postgres:5432/artex?sslmode=disable
+      ARTEX_LLM_PROVIDER: openai
+      ARTEX_LLM_MODEL: ${ARTEX_LLM_MODEL:-deepseek-flash}
+      ARTEX_LLM_BASE_URL: http://10.66.0.2:8080/v1
+      ARTEX_LLM_STREAM: ${ARTEX_LLM_STREAM:-true}
+      OPENAI_API_KEY: sk-lab-dummy-not-used-by-gateway
+      TZ: UTC
+      NO_PROXY: localhost,127.0.0.1,10.66.0.0/24,postgres,artex,target,elasticsearch,kibana
+      no_proxy: localhost,127.0.0.1,10.66.0.0/24,postgres,artex,target,elasticsearch,kibana
+    depends_on:
+      postgres:
+        condition: service_healthy
+      gw-llm:
+        condition: service_started
+    volumes:
+      - artex-data:/app/data
+    networks:
+      lab-artex:
+        ipv4_address: 10.66.0.10
+
+  target:
+    build: ./target
+    image: artex-lab/target:1.0
+    hostname: target
+    restart: unless-stopped
+    environment:
+      PORTAL_PASSWORD: ${PORTAL_PASSWORD:?defina PORTAL_PASSWORD em .env}
+      TZ: UTC
+    volumes:
+      - target-data:/opt/partner-portal/data
+    networks:
+      lab-artex:
+        ipv4_address: 10.66.0.20
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:3000/api/health >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  local-forwarder:
+    image: artex-lab/gw-llm:1.0
+    command: ["python3", "-m", "gateway.forwarder"]
+    restart: unless-stopped
+    network_mode: host
+    user: "10001:10001"
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp
+    environment:
+      FORWARD_MAP: ${FORWARD_MAP:-127.0.0.1:8787=10.66.0.10:8787,127.0.0.1:5601=10.66.0.31:5601}
+    depends_on:
+      - artex
+
+  # Perfil opcional: docker compose --profile elastic up -d
+  elasticsearch:
+    image: elasticsearch:9.5.7@sha256:6a49bc82dbe14b1619032578b0769e0ae56f0ddec5e4fe9e3eea1bf468e22500
+    hostname: elasticsearch
+    profiles: ["elastic"]
+    restart: unless-stopped
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      xpack.security.enrollment.enabled: "false"
+      ES_JAVA_OPTS: -Xms1g -Xmx1g
+      TZ: UTC
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+      nofile:
+        soft: 65536
+        hard: 65536
+    volumes:
+      - esdata:/usr/share/elasticsearch/data
+    networks:
+      lab-artex:
+        ipv4_address: 10.66.0.30
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS 'http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s' >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+
+  kibana:
+    image: kibana:9.5.7@sha256:264a21d2a7ecfb026e87b79b19633784b5faecaf13c9ae22e9441b9e850f1bd6
+    hostname: kibana
+    profiles: ["elastic"]
+    restart: unless-stopped
+    environment:
+      ELASTICSEARCH_HOSTS: http://10.66.0.30:9200
+      XPACK_SECURITY_ENABLED: "false"
+      TELEMETRY_ENABLED: "false"
+      TZ: UTC
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    volumes:
+      - kibanadata:/usr/share/kibana/data
+    networks:
+      lab-artex:
+        ipv4_address: 10.66.0.31
+
+networks:
+  lab-artex:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.66.0.0/24
+  setup:
+    driver: bridge
+
+volumes:
+  pgdata:
+  artex-data:
+  target-data:
+  esdata:
+  kibanadata:
+
+secrets:
+  deepseek_api_key:
+    file: ./secrets/deepseek.key

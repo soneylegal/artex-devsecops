@@ -1,0 +1,2 @@
+portal ALL=(root) NOPASSWD: /opt/partner-portal/ops/rotate-logs.sh
+portal ALL=(root) NOPASSWD: /opt/partner-portal/ops/backup-data.sh

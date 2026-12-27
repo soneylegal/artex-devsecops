@@ -1,0 +1,32 @@
+apiVersion: artex.engagement/v1
+kind: Engagement
+name: prod-example
+project: exemplo-prod
+environment: production
+domain: exemplo.com
+extra_domains: []
+ports: [443]
+methods: [GET, HEAD]
+deny_paths:
+  - /admin/*
+  - /api/private/*
+  - /internal/*
+  - /logout
+  - /signout
+  - /api/auth/*
+  - /api/session/*
+owner: soneylegal
+approver: soneylegal
+ticket: PROD-EXAMPLE-2026-12-27
+description: "Engajamento production read-only (substituir nome/dominio/ticket)"
+window_minutes: 10
+auto_approve_read_only: true
+limits:
+  requestsPerSecond: 1
+  maxConcurrent: 2
+  maxRequestBodyBytes: 65536
+  budgets:
+    tokens: 2000000
+    turns: 100
+    costUsd: 1.0
+    wallClockSeconds: 900

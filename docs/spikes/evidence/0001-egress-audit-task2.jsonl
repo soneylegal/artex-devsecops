@@ -1,0 +1,5 @@
+{"task_id":"2","ts":"2026-12-22T12:23:07.372013877Z","host":"192.0.2.10","port":13000,"resolved_ip":"192.0.2.10","protocol":"capture-https-connect","decision":"allow","bytes":421}
+{"task_id":"2","ts":"2026-12-22T12:23:07.379961223Z","host":"192.0.2.10","port":13000,"resolved_ip":"192.0.2.10","protocol":"http","decision":"allow","bytes":53}
+{"task_id":"2","ts":"2026-12-22T12:23:09.519349925Z","host":"192.0.2.10","port":13000,"resolved_ip":"192.0.2.10","protocol":"capture-https-connect","decision":"allow","bytes":421}
+{"task_id":"2","ts":"2026-12-22T12:23:09.521107306Z","host":"192.0.2.10","port":13000,"resolved_ip":"192.0.2.10","protocol":"http","decision":"allow","bytes":53}
+{"task_id":"2","ts":"2026-12-22T12:23:09.719718313Z","host":"example.com","port":80,"resolved_ip":"","protocol":"http","decision":"deny","bytes":0}

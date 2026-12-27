@@ -1,0 +1,4 @@
+# Falsos positivos históricos do gitleaks generic-api-key em nomes de opção --idempotency-key
+538d9f07170badfbc27238db674746e2c78f3b1b:scripts/ci_cli_smoke.py:generic-api-key:494
+538d9f07170badfbc27238db674746e2c78f3b1b:scripts/ci_cli_smoke.py:generic-api-key:503
+0374bcea4aa7a09b92cf1ad26830f20a12cc9229:scripts/ci_cli_smoke.py:generic-api-key:1419

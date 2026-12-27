@@ -1,0 +1,1236 @@
+{
+  "source": "BaaRai/ARTEX server/server.go",
+  "version": "v0.7.2",
+  "commit": "1418228fc374b9df6bcb2fa1dded695571bf7ceb",
+  "route_count": 307,
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/auth/status"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/init"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/login"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/change-password"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/logout"
+    },
+    {
+      "method": "GET",
+      "path": "/api/me"
+    },
+    {
+      "method": "GET",
+      "path": "/api/health"
+    },
+    {
+      "method": "GET",
+      "path": "/api/ready"
+    },
+    {
+      "method": "GET",
+      "path": "/api/stats"
+    },
+    {
+      "method": "GET",
+      "path": "/api/logs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/logs/history"
+    },
+    {
+      "method": "GET",
+      "path": "/api/logs/stream"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tasks"
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks"
+    },
+    {
+      "method": "GET",
+      "path": "/api/skill-gaps"
+    },
+    {
+      "method": "GET",
+      "path": "/api/task-categories"
+    },
+    {
+      "method": "POST",
+      "path": "/api/task-categories"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/task-categories/{id}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/task-categories/{id}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks/category/batch"
+    },
+    {
+      "method": "GET",
+      "path": "/api/task-templates"
+    },
+    {
+      "method": "POST",
+      "path": "/api/task-templates"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/task-templates/{id}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/task-templates/{id}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tasks/{id}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tasks/{id}/outcome"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tasks/{id}/egress"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tasks/{id}/lessons"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tasks/{id}/dreamer/candidates"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tasks/{id}/dreamer/settings"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/tasks/{id}/dreamer/settings"
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks/{id}/lessons/extract"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/tasks/{id}"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/tasks/{id}/category"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tasks/{id}/intercept-rules"
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks/{id}/intercept-rules"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/tasks/{id}/intercept-rules/{rid}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/tasks/{id}/intercept-rules/{rid}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks/{id}/intercept-rules/{rid}/toggle"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tasks/{id}/target-pins"
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks/{id}/target-pins/{pid}/revoke"
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks/control/batch"
+    },
+    {
+      "method": "GET",
+      "path": "/api/task-archives"
+    },
+    {
+      "method": "GET",
+      "path": "/api/task-archives/{id}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tasks/{id}/credentials"
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks/{id}/credentials"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/tasks/{id}/credentials/{cid}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks/{id}/archive"
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks/archive/batch"
+    },
+    {
+      "method": "POST",
+      "path": "/api/task-archives/{id}/restore"
+    },
+    {
+      "method": "POST",
+      "path": "/api/task-archives/restore/batch"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/task-archives/{id}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/task-archives/delete/batch"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tasks/{id}/coverage"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tasks/{id}/coverage/frontier"
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks/{id}/coverage/waive"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tasks/{id}/coverage-graph"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tasks/{id}/asset-refs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks/{id}/assets"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/tasks/{id}/assets/{assetID}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tasks/{id}/intent-assets"
+    },
+    {
+      "method": "GET",
+      "path": "/api/workspace/list"
+    },
+    {
+      "method": "GET",
+      "path": "/api/workspace/read"
+    },
+    {
+      "method": "POST",
+      "path": "/api/workspace/write"
+    },
+    {
+      "method": "POST",
+      "path": "/api/workspace/mkdir"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/workspace/delete"
+    },
+    {
+      "method": "GET",
+      "path": "/api/workspace/download"
+    },
+    {
+      "method": "POST",
+      "path": "/api/workspace/upload"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tasks/{id}/scope"
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks/{id}/scope"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/tasks/{id}/scope/{sid}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tasks/{id}/goals"
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks/{id}/goals"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/tasks/{id}/goals/{gid}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/tasks/{id}/goals/{gid}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tasks/{id}/constraints"
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks/{id}/constraints"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/tasks/{id}/constraints/{cid}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/tasks/{id}/constraints/{cid}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks/{id}/control"
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks/{id}/retarget"
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks/{id}/extend"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/tasks/{id}/llm"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tasks/{id}/llm/resolution"
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks/{id}/intents/{iid}/control"
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks/{id}/intents/{iid}/messages"
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks/{id}/intents/{iid}/rerun"
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks/{id}/intents/rerun-blocked"
+    },
+    {
+      "method": "POST",
+      "path": "/api/active"
+    },
+    {
+      "method": "GET",
+      "path": "/api/llm"
+    },
+    {
+      "method": "POST",
+      "path": "/api/llm"
+    },
+    {
+      "method": "POST",
+      "path": "/api/llm/test"
+    },
+    {
+      "method": "POST",
+      "path": "/api/llm/policy"
+    },
+    {
+      "method": "GET",
+      "path": "/api/assets"
+    },
+    {
+      "method": "GET",
+      "path": "/api/assets/counts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/assets"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/assets"
+    },
+    {
+      "method": "GET",
+      "path": "/api/companies"
+    },
+    {
+      "method": "POST",
+      "path": "/api/companies"
+    },
+    {
+      "method": "GET",
+      "path": "/api/companies/{id}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/companies/{id}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/companies/{id}/scope"
+    },
+    {
+      "method": "POST",
+      "path": "/api/companies/reattribute"
+    },
+    {
+      "method": "GET",
+      "path": "/api/exploration/frontier"
+    },
+    {
+      "method": "GET",
+      "path": "/api/exploration/findings"
+    },
+    {
+      "method": "GET",
+      "path": "/api/exploration/findings/groups"
+    },
+    {
+      "method": "GET",
+      "path": "/api/exploration/findings/asset-tree"
+    },
+    {
+      "method": "GET",
+      "path": "/api/exploration/findings/stats"
+    },
+    {
+      "method": "GET",
+      "path": "/api/exploration/findings/export"
+    },
+    {
+      "method": "GET",
+      "path": "/api/exploration/findings/{id}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/exploration/findings/{id}/lineage"
+    },
+    {
+      "method": "POST",
+      "path": "/api/exploration/findings/{id}/deepen"
+    },
+    {
+      "method": "GET",
+      "path": "/api/exploration/findings/{id}/retests"
+    },
+    {
+      "method": "GET",
+      "path": "/api/exploration/findings/retests/active"
+    },
+    {
+      "method": "POST",
+      "path": "/api/exploration/findings/{id}/retests"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/exploration/findings/{id}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/exploration/findings/bulk-status"
+    },
+    {
+      "method": "POST",
+      "path": "/api/exploration/findings/bulk-report-state"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/exploration/findings/{id}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/exploration/intents"
+    },
+    {
+      "method": "GET",
+      "path": "/api/exploration/graph"
+    },
+    {
+      "method": "GET",
+      "path": "/api/exploration/nodes"
+    },
+    {
+      "method": "GET",
+      "path": "/api/exploration/activity"
+    },
+    {
+      "method": "GET",
+      "path": "/api/exploration/activity/history"
+    },
+    {
+      "method": "GET",
+      "path": "/api/exploration/main-sessions"
+    },
+    {
+      "method": "POST",
+      "path": "/api/exploration/main-session/new"
+    },
+    {
+      "method": "GET",
+      "path": "/api/exploration/activity/stream"
+    },
+    {
+      "method": "GET",
+      "path": "/api/exploration/activity/{seq}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/exploration/tokens"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tokens/daily"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tokens/conversations"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tokens/usage"
+    },
+    {
+      "method": "GET",
+      "path": "/api/audit"
+    },
+    {
+      "method": "POST",
+      "path": "/api/gc"
+    },
+    {
+      "method": "GET",
+      "path": "/api/traffic"
+    },
+    {
+      "method": "GET",
+      "path": "/api/traffic/hosts"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/traffic"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/traffic/hosts"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/traffic/all"
+    },
+    {
+      "method": "POST",
+      "path": "/api/traffic/retention/run"
+    },
+    {
+      "method": "GET",
+      "path": "/api/traffic/exchange"
+    },
+    {
+      "method": "GET",
+      "path": "/api/traffic/stream"
+    },
+    {
+      "method": "GET",
+      "path": "/api/traffic/blob"
+    },
+    {
+      "method": "POST",
+      "path": "/api/traffic/ingest"
+    },
+    {
+      "method": "POST",
+      "path": "/api/traffic/replay"
+    },
+    {
+      "method": "POST",
+      "path": "/api/traffic/import/har"
+    },
+    {
+      "method": "GET",
+      "path": "/api/traffic/export/har"
+    },
+    {
+      "method": "GET",
+      "path": "/api/commands"
+    },
+    {
+      "method": "GET",
+      "path": "/api/commands/stats"
+    },
+    {
+      "method": "GET",
+      "path": "/api/llm/records"
+    },
+    {
+      "method": "GET",
+      "path": "/api/llm/context/summary"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/llm/records"
+    },
+    {
+      "method": "GET",
+      "path": "/api/llm/records/tasks"
+    },
+    {
+      "method": "GET",
+      "path": "/api/llm/records/by-model"
+    },
+    {
+      "method": "GET",
+      "path": "/api/llm/records/{id}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/settings/dnslog"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/settings/dnslog"
+    },
+    {
+      "method": "POST",
+      "path": "/api/settings/dnslog/test"
+    },
+    {
+      "method": "GET",
+      "path": "/api/settings/ssrf-verification"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/settings/ssrf-verification"
+    },
+    {
+      "method": "GET",
+      "path": "/api/settings"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/settings"
+    },
+    {
+      "method": "GET",
+      "path": "/api/settings/noise"
+    },
+    {
+      "method": "GET",
+      "path": "/api/notify/meta"
+    },
+    {
+      "method": "GET",
+      "path": "/api/notify/channels"
+    },
+    {
+      "method": "POST",
+      "path": "/api/notify/channels"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/notify/channels/{id}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/notify/channels/{id}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/notify/channels/{id}/test"
+    },
+    {
+      "method": "GET",
+      "path": "/api/notify/deliveries"
+    },
+    {
+      "method": "POST",
+      "path": "/api/notify/deliveries/{id}/retry"
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat-bridges"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/chat-bridges/{kind}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/chat-bridges/{kind}/test"
+    },
+    {
+      "method": "POST",
+      "path": "/api/settings/web-search/test"
+    },
+    {
+      "method": "POST",
+      "path": "/api/settings/global-proxy/test"
+    },
+    {
+      "method": "GET",
+      "path": "/api/report"
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/mentions"
+    },
+    {
+      "method": "POST",
+      "path": "/api/chat"
+    },
+    {
+      "method": "POST",
+      "path": "/api/chat/upload"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tasks/{id}/chat/status"
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks/{id}/chat/stop"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/tasks/{id}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/conversations"
+    },
+    {
+      "method": "POST",
+      "path": "/api/conversations"
+    },
+    {
+      "method": "POST",
+      "path": "/api/conversations/delete/batch"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/conversations/{id}"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/conversations/{id}/profile"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/conversations/{id}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/conversations/{id}/messages"
+    },
+    {
+      "method": "POST",
+      "path": "/api/conversations/{id}/messages"
+    },
+    {
+      "method": "POST",
+      "path": "/api/conversations/{id}/stop"
+    },
+    {
+      "method": "GET",
+      "path": "/api/conversations/{id}/messages/{seq}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/conversations/{id}/target-pins"
+    },
+    {
+      "method": "POST",
+      "path": "/api/conversations/{id}/target-pins/{pid}/revoke"
+    },
+    {
+      "method": "GET",
+      "path": "/api/agents"
+    },
+    {
+      "method": "POST",
+      "path": "/api/agents"
+    },
+    {
+      "method": "GET",
+      "path": "/api/agents/{key}"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/agents/{key}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/agents/{key}"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/agents/{key}/config"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/agents/{key}/prompt"
+    },
+    {
+      "method": "POST",
+      "path": "/api/agents/{key}/prompt/reset"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/agents/{key}/wrapup"
+    },
+    {
+      "method": "POST",
+      "path": "/api/agents/{key}/wrapup/reset"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/agents/{key}/wrapup/task-timeout"
+    },
+    {
+      "method": "POST",
+      "path": "/api/agents/{key}/wrapup/task-timeout/reset"
+    },
+    {
+      "method": "GET",
+      "path": "/api/agents/{key}/triggers"
+    },
+    {
+      "method": "POST",
+      "path": "/api/agents/{key}/triggers"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/triggers/{id}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/triggers/{id}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/agents/{key}/prompts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/agents/{key}/variables"
+    },
+    {
+      "method": "POST",
+      "path": "/api/agents/{key}/prompt/preview"
+    },
+    {
+      "method": "GET",
+      "path": "/api/agents/{key}/visibility"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/agents/{key}/visibility"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tools"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/tools/{key}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/tools/custom"
+    },
+    {
+      "method": "POST",
+      "path": "/api/tools/custom/test"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/tools/custom/{key}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/tools/custom/{key}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/settings/python/detect"
+    },
+    {
+      "method": "POST",
+      "path": "/api/tools/{key}/reset"
+    },
+    {
+      "method": "GET",
+      "path": "/api/mcp"
+    },
+    {
+      "method": "POST",
+      "path": "/api/mcp"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/mcp/{id}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/mcp/{id}/tools"
+    },
+    {
+      "method": "POST",
+      "path": "/api/mcp/{id}/refresh"
+    },
+    {
+      "method": "GET",
+      "path": "/api/sync/scopesentry/status"
+    },
+    {
+      "method": "POST",
+      "path": "/api/sync/scopesentry/datasource"
+    },
+    {
+      "method": "GET",
+      "path": "/api/sync/scopesentry/projects"
+    },
+    {
+      "method": "GET",
+      "path": "/api/sync/scopesentry/tasks"
+    },
+    {
+      "method": "POST",
+      "path": "/api/sync/scopesentry/sync"
+    },
+    {
+      "method": "GET",
+      "path": "/api/skills"
+    },
+    {
+      "method": "POST",
+      "path": "/api/skills"
+    },
+    {
+      "method": "POST",
+      "path": "/api/skills/upload"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/skills/{name}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/skills/missing"
+    },
+    {
+      "method": "GET",
+      "path": "/api/skills/{name}/usage"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/skills/{name}/meta"
+    },
+    {
+      "method": "POST",
+      "path": "/api/skills/{name}/dirs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/skills/{name}/files"
+    },
+    {
+      "method": "GET",
+      "path": "/api/skills/{name}/files/{file...}"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/skills/{name}/files/{file...}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/skills/{name}/files/{file...}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/visibility/{kind}/{id}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/visibility/toggle"
+    },
+    {
+      "method": "GET",
+      "path": "/api/visibility/skill/{name}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/visibility/skill/toggle"
+    },
+    {
+      "method": "GET",
+      "path": "/api/llm/profiles"
+    },
+    {
+      "method": "POST",
+      "path": "/api/llm/profiles"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/llm/profiles/{id}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/llm/profiles/active"
+    },
+    {
+      "method": "GET",
+      "path": "/api/llm/retry-policy"
+    },
+    {
+      "method": "POST",
+      "path": "/api/llm/retry-policy"
+    },
+    {
+      "method": "GET",
+      "path": "/api/llm/pool"
+    },
+    {
+      "method": "POST",
+      "path": "/api/llm/pool/reset"
+    },
+    {
+      "method": "POST",
+      "path": "/api/llm/models"
+    },
+    {
+      "method": "GET",
+      "path": "/api/intercept/rules"
+    },
+    {
+      "method": "POST",
+      "path": "/api/intercept/rules"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/intercept/rules/{id}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/intercept/rules/{id}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/intercept/rules/{id}/toggle"
+    },
+    {
+      "method": "GET",
+      "path": "/api/traffic/rewrite-rules"
+    },
+    {
+      "method": "POST",
+      "path": "/api/traffic/rewrite-rules"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/traffic/rewrite-rules/{id}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/traffic/rewrite-rules/{id}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/traffic/rewrite-rules/{id}/toggle"
+    },
+    {
+      "method": "GET",
+      "path": "/api/proxy-pool"
+    },
+    {
+      "method": "POST",
+      "path": "/api/proxy-pool"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/proxy-pool/{id}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/proxy-pool/{id}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/proxy-pool/{id}/activate"
+    },
+    {
+      "method": "POST",
+      "path": "/api/proxy-pool/{id}/check"
+    },
+    {
+      "method": "GET",
+      "path": "/api/traffic/hooks"
+    },
+    {
+      "method": "POST",
+      "path": "/api/traffic/hooks"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/traffic/hooks/{id}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/traffic/hooks/{id}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/traffic/hooks/{id}/toggle"
+    },
+    {
+      "method": "GET",
+      "path": "/api/traffic/hooks/{id}/versions"
+    },
+    {
+      "method": "POST",
+      "path": "/api/traffic/hooks/{id}/rollback"
+    },
+    {
+      "method": "POST",
+      "path": "/api/traffic/hooks/dry-run"
+    },
+    {
+      "method": "GET",
+      "path": "/api/asset-intercept/rules"
+    },
+    {
+      "method": "POST",
+      "path": "/api/asset-intercept/rules"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/asset-intercept/rules/{id}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/asset-intercept/rules/{id}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/asset-intercept/rules/{id}/toggle"
+    },
+    {
+      "method": "GET",
+      "path": "/api/intercept/pending"
+    },
+    {
+      "method": "GET",
+      "path": "/api/intercept/pending/{id}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/intercept/pending/{id}/decide"
+    },
+    {
+      "method": "POST",
+      "path": "/api/intercept/pending/batch-decide"
+    },
+    {
+      "method": "POST",
+      "path": "/api/intercept/pending/{id}/always-allow"
+    },
+    {
+      "method": "GET",
+      "path": "/api/intercept/history"
+    },
+    {
+      "method": "GET",
+      "path": "/api/intercept/history/{id}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/intercept/history/{id}/execution"
+    },
+    {
+      "method": "GET",
+      "path": "/api/intercept/task/{taskID}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/intercept/task/{taskID}/pending-summary"
+    },
+    {
+      "method": "GET",
+      "path": "/api/intercept/tool-config"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/intercept/tool-config"
+    },
+    {
+      "method": "GET",
+      "path": "/api/target-gate/exemptions"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/target-gate/exemptions"
+    },
+    {
+      "method": "GET",
+      "path": "/api/target-gate/exemptions/history"
+    },
+    {
+      "method": "GET",
+      "path": "/api/target-gate/posture"
+    },
+    {
+      "method": "GET",
+      "path": "/api/intercept/judge"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/intercept/judge"
+    },
+    {
+      "method": "GET",
+      "path": "/api/intercept/judge/usage"
+    }
+  ]
+}

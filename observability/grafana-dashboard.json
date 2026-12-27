@@ -1,0 +1,61 @@
+{
+  "title": "ARTEX Observability & Cost",
+  "uid": "artex-observability-cost",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "tags": ["artex", "security", "cost"],
+  "time": {"from": "now-6h", "to": "now"},
+  "panels": [
+    {
+      "id": 1, "type": "stat", "title": "Active alerts", "gridPos": {"h": 5, "w": 6, "x": 0, "y": 0},
+      "targets": [{"expr": "sum(artex_alerts_active)", "legendFormat": "active"}],
+      "fieldConfig": {"defaults": {"unit": "none", "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}]}}}
+    },
+    {
+      "id": 2, "type": "stat", "title": "Scans in progress / stuck", "gridPos": {"h": 5, "w": 6, "x": 6, "y": 0},
+      "targets": [{"expr": "artex_scans_in_progress", "legendFormat": "running"}, {"expr": "artex_scans_stuck", "legendFormat": "stuck"}]
+    },
+    {
+      "id": 3, "type": "stat", "title": "Budget hard stopped", "gridPos": {"h": 5, "w": 6, "x": 12, "y": 0},
+      "targets": [{"expr": "artex_budget_hard_stopped", "legendFormat": "hard stopped"}]
+    },
+    {
+      "id": 4, "type": "stat", "title": "Estimated usage cost (USD)", "gridPos": {"h": 5, "w": 6, "x": 18, "y": 0},
+      "targets": [{"expr": "sum(artex_usage_cost_usd)", "legendFormat": "USD"}],
+      "fieldConfig": {"defaults": {"unit": "currencyUSD"}}
+    },
+    {
+      "id": 5, "type": "timeseries", "title": "Control requests by route/status", "gridPos": {"h": 8, "w": 12, "x": 0, "y": 5},
+      "targets": [{"expr": "sum by (route, status) (rate(artex_control_requests_total[5m]))", "legendFormat": "{{route}} {{status}}"}]
+    },
+    {
+      "id": 6, "type": "timeseries", "title": "Gateway requests / tokens / cost", "gridPos": {"h": 8, "w": 12, "x": 12, "y": 5},
+      "targets": [
+        {"expr": "sum by (path, status) (rate(artex_gateway_requests_total[5m]))", "legendFormat": "{{path}} {{status}}"},
+        {"expr": "sum by (direction) (rate(artex_gateway_tokens_total[5m]))", "legendFormat": "tokens {{direction}}"},
+        {"expr": "sum(rate(artex_gateway_cost_usd_total[5m]))", "legendFormat": "cost USD/s"}
+      ]
+    },
+    {
+      "id": 7, "type": "timeseries", "title": "Scan duration quantiles", "gridPos": {"h": 8, "w": 12, "x": 0, "y": 13},
+      "targets": [
+        {"expr": "histogram_quantile(0.50, sum by (le) (rate(artex_scan_duration_seconds_bucket[5m])))", "legendFormat": "p50"},
+        {"expr": "histogram_quantile(0.95, sum by (le) (rate(artex_scan_duration_seconds_bucket[5m])))", "legendFormat": "p95"}
+      ]
+    },
+    {
+      "id": 8, "type": "timeseries", "title": "Egress decisions by reason class", "gridPos": {"h": 8, "w": 12, "x": 12, "y": 13},
+      "targets": [{"expr": "sum by (decision, protocol, reason_class) (rate(artex_egress_decisions_total[5m]))", "legendFormat": "{{decision}} {{protocol}} {{reason_class}}"}]
+    },
+    {
+      "id": 9, "type": "timeseries", "title": "Notification outbox queue", "gridPos": {"h": 8, "w": 12, "x": 0, "y": 21},
+      "targets": [{"expr": "artex_notification_outbox", "legendFormat": "{{status}}"}]
+    },
+    {
+      "id": 10, "type": "timeseries", "title": "Usage cost by project/model/source", "gridPos": {"h": 8, "w": 12, "x": 12, "y": 21},
+      "targets": [{"expr": "artex_usage_cost_usd", "legendFormat": "{{project}} {{model}} {{source}}"}],
+      "fieldConfig": {"defaults": {"unit": "currencyUSD"}}
+    }
+  ]
+}

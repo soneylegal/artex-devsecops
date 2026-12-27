@@ -1,0 +1,55 @@
+{
+  "accepted_gaps": [
+    {
+      "missing_golden_ids": [
+        "H-02"
+      ],
+      "skill_id": "auth-session"
+    },
+    {
+      "missing_golden_ids": [
+        "H-03"
+      ],
+      "skill_id": "business-logic"
+    },
+    {
+      "missing_golden_ids": [
+        "H-02",
+        "H-03"
+      ],
+      "skill_id": "access-control"
+    }
+  ],
+  "behavior_fingerprint": "sha256:18ae4cca5d423be0177c9fac238288cc9ec3c4393b7e5f53c05296be0e863761",
+  "catalog_sha256": "sha256:8339bde1fbdd45413ab07fc885846d2675501a838e6b716639e81552764b2977",
+  "generated_at": "2026-12-24T10:49:14Z",
+  "model": "deterministic-probe-v1",
+  "prompt_hashes": {
+    "access-control": "sha256:6ec8c36212664c9be592e41ec7f9e96be99f1438976b82172dd6d01d067ef635",
+    "auth-session": "sha256:03eecd11d09d7961f5a6926eb5cb21360c8f04edf6fe42a73ad35d925693e1bc",
+    "business-logic": "sha256:a8411f5083d75a988023f0347675f333a12a31d9009babaef1fdbf11b2c8716b",
+    "common": "sha256:cd6e51346380872b33c520e8b98568c6fbc84fca8baca76e5839a93b552e0f0f",
+    "file-upload": "sha256:d09258a0f36dcabf016158b4b8071b509620eaee25e90e093756c1ce876fe828",
+    "injection": "sha256:dbb034bd66fac4890cbfda9b74e27402f88c8bf45089862482d9e8536bf50a28",
+    "openapi-api": "sha256:b4f8a2187dbc99222d03ebc7eba6a794aac143bfc35ca1da098733ab938e17f0"
+  },
+  "quality_gate_passed": false,
+  "recommendations": {
+    "keep": [
+      "openapi-api",
+      "injection"
+    ],
+    "needs_improvement": [
+      "auth-session",
+      "business-logic",
+      "access-control"
+    ],
+    "retire_recommended": [
+      "file-upload"
+    ],
+    "retired": []
+  },
+  "report_file": "skills/evaluation/baseline-report.json",
+  "report_sha256": "sha256:8a015e425d5d29220073fe7d2b95a6ab132b7d63bf01f178317d54281ee64dc7",
+  "schema_version": "artex.skill-eval-lock/v1"
+}

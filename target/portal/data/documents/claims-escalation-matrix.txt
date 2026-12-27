@@ -1,0 +1,10 @@
+HARBORLINE INSURANCE GROUP - CLAIMS ESCALATION MATRIX
+Revision: 2026-09-12
+
+Reserve / severity          Initial handler        Escalation contact
+Up to USD 10,000            Claims desk            claims-desk@harborline.example
+USD 10,001 - 50,000         Senior adjuster        senior-claims@harborline.example
+Above USD 50,000            Regional claims lead   regional-claims@harborline.example
+Litigation notice           Legal department       legal-notices@harborline.example
+
+SLA: first response within 1 business day. Litigation notices within 4 hours.

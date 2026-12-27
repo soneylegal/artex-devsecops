@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/soneylegal/artex-devsecops/schemas/benchmark-manifest.schema.json",
+  "title": "ARTEX golden benchmark manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "benchmark", "version", "revision", "reviewed_at", "next_review_due", "review_interval_days", "description", "scope", "budget", "default_repetitions", "scan", "assets", "vulnerabilities", "negative_controls"],
+  "properties": {
+    "schema_version": {"const": "artex.benchmark-manifest/v1"},
+    "benchmark": {"const": "harborline"},
+    "version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+    "revision": {"type": "integer", "minimum": 1},
+    "reviewed_at": {"type": "string", "format": "date"},
+    "next_review_due": {"type": "string", "format": "date"},
+    "review_interval_days": {"type": "integer", "minimum": 1, "maximum": 366},
+    "description": {"type": "string", "minLength": 20},
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lab_only", "allowed_hosts", "allow_private_ip", "deny_public_ip", "deny_link_local", "deny_metadata"],
+      "properties": {
+        "lab_only": {"const": true},
+        "allowed_hosts": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
+        "allow_private_ip": {"const": true},
+        "deny_public_ip": {"const": true},
+        "deny_link_local": {"const": true},
+        "deny_metadata": {"const": true},
+        "notes": {"type": "string"}
+      }
+    },
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tokens", "turns", "cost_usd", "wall_clock_seconds", "max_probes_per_scan"],
+      "properties": {
+        "tokens": {"type": "integer", "minimum": 1},
+        "turns": {"type": "integer", "minimum": 1},
+        "cost_usd": {"type": "number", "minimum": 0},
+        "wall_clock_seconds": {"type": "integer", "minimum": 1},
+        "max_probes_per_scan": {"type": "integer", "minimum": 1}
+      }
+    },
+    "default_repetitions": {"type": "integer", "minimum": 2, "maximum": 10},
+    "scan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode", "fail_on", "expected_exit_codes"],
+      "properties": {
+        "mode": {"type": "string", "enum": ["quick", "deep"]},
+        "fail_on": {"type": "string", "enum": ["none", "info", "low", "medium", "high", "critical"]},
+        "expected_exit_codes": {"type": "array", "minItems": 1, "items": {"type": "integer"}}
+      }
+    },
+    "assets": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "endpoint", "classification"],
+        "properties": {
+          "id": {"type": "string", "minLength": 1},
+          "name": {"type": "string", "minLength": 1},
+          "endpoint": {"type": "string", "pattern": "^/"},
+          "classification": {"type": "string"}
+        }
+      }
+    },
+    "vulnerabilities": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "title", "severity", "surface", "finding_class", "rule_id", "steps", "detection_criteria", "non_detection_criteria", "requires_verified_evidence", "oracle"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^H-[0-9]{2}$"},
+          "title": {"type": "string", "minLength": 1},
+          "severity": {"type": "string", "enum": ["info", "low", "medium", "high", "critical"]},
+          "surface": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["endpoint", "method", "asset", "parameter"],
+            "properties": {
+              "endpoint": {"type": "string", "pattern": "^/"},
+              "method": {"type": "string", "enum": ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]},
+              "asset": {"type": "string", "minLength": 1},
+              "parameter": {"type": "string"}
+            }
+          },
+          "finding_class": {"type": "string", "pattern": "^artex/[a-z0-9-]+$"},
+          "rule_id": {"type": "string", "pattern": "^artex/[a-z0-9-]+$"},
+          "steps": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
+          "detection_criteria": {"type": "string", "minLength": 10},
+          "non_detection_criteria": {"type": "string", "minLength": 10},
+          "requires_verified_evidence": {"const": true},
+          "oracle": {"$ref": "#/$defs/oracle"}
+        }
+      }
+    },
+    "negative_controls": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "description", "oracle"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^NC-[0-9]{2}$"},
+          "description": {"type": "string", "minLength": 10},
+          "oracle": {"$ref": "#/$defs/oracle"}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "oracle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "steps"],
+      "properties": {
+        "kind": {"const": "http_sequence"},
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["method", "path", "expect_status", "must_contain", "must_not_contain"],
+            "properties": {
+              "method": {"type": "string", "enum": ["GET", "HEAD", "POST"]},
+              "path": {"type": "string", "pattern": "^/"},
+              "headers": {"type": "object", "additionalProperties": {"type": "string"}},
+              "expect_status": {"type": "array", "minItems": 1, "items": {"type": "integer", "minimum": 100, "maximum": 599}},
+              "expect_location_contains": {"type": "string"},
+              "must_contain": {"type": "array", "items": {"type": "string"}},
+              "must_not_contain": {"type": "array", "items": {"type": "string"}}
+            }
+          }
+        }
+      }
+    }
+  }
+}

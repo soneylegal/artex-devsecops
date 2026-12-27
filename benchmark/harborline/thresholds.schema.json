@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/soneylegal/artex-devsecops/schemas/benchmark-thresholds.schema.json",
+  "title": "ARTEX golden benchmark thresholds",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "benchmark", "manifest_version", "min_repetitions", "recall_min", "precision_min", "max_false_positives", "coverage_min", "evidence_ratio_min", "reproducibility_min", "max_duration_seconds", "max_tokens", "max_cost_usd", "require_review_current"],
+  "properties": {
+    "schema_version": {"const": "artex.benchmark-thresholds/v1"},
+    "benchmark": {"const": "harborline"},
+    "manifest_version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+    "min_repetitions": {"type": "integer", "minimum": 2, "maximum": 10},
+    "recall_min": {"type": "number", "minimum": 0, "maximum": 1},
+    "precision_min": {"type": "number", "minimum": 0, "maximum": 1},
+    "max_false_positives": {"type": "integer", "minimum": 0},
+    "coverage_min": {"type": "number", "minimum": 0, "maximum": 1},
+    "evidence_ratio_min": {"type": "number", "minimum": 0, "maximum": 1},
+    "reproducibility_min": {"type": "number", "minimum": 0, "maximum": 1},
+    "max_duration_seconds": {"type": "number", "minimum": 0.001},
+    "max_tokens": {"type": "integer", "minimum": 0},
+    "max_cost_usd": {"type": "number", "minimum": 0},
+    "require_review_current": {"type": "boolean"}
+  }
+}

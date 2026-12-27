@@ -1,0 +1,67 @@
+# Prometheus alert rules for ARTEX (Issue #20). Metric labels are bounded and contain no secrets/PII.
+groups:
+  - name: artex-observability
+    rules:
+      - alert: ArtexBudgetHardStop
+        expr: artex_budget_hard_stopped > 0 or artex_alerts_active{alert="budget_hard_stop"} == 1
+        for: 1m
+        labels:
+          severity: high
+          service: artex-control
+        annotations:
+          summary: "ARTEX task/project budget hard stop or budget alert active"
+          description: "A task/project hit a token/cost/turns/wall-clock budget limit or has an active budget alert."
+
+      - alert: ArtexControlErrorRateHigh
+        expr: |
+          (
+            sum(rate(artex_control_requests_total{status=~"5.."}[5m]))
+            /
+            clamp_min(sum(rate(artex_control_requests_total[5m])), 1e-9)
+          ) > 0.1
+          and sum(rate(artex_control_requests_total[5m])) > 0
+        for: 5m
+        labels:
+          severity: warning
+          service: artex-control
+        annotations:
+          summary: "ARTEX control-plane 5xx error rate above 10%"
+          description: "More than 10% of control-plane requests are failing with 5xx over the last 5 minutes."
+
+      - alert: ArtexGatewayErrorRateHigh
+        expr: |
+          (
+            sum(rate(artex_gateway_errors_total{kind=~"http_5xx|upstream_error|upstream_timeout"}[5m]))
+            /
+            clamp_min(sum(rate(artex_gateway_requests_total[5m])), 1e-9)
+          ) > 0.1
+          and sum(rate(artex_gateway_requests_total[5m])) > 0
+        for: 5m
+        labels:
+          severity: warning
+          service: artex-gw-llm
+        annotations:
+          summary: "ARTEX LLM gateway error rate above 10%"
+          description: "More than 10% of LLM gateway requests are failing (5xx/upstream/timeout) over the last 5 minutes."
+
+      - alert: ArtexWorkerStuck
+        expr: artex_scans_stuck > 0 or artex_alerts_active{alert="worker_stuck"} == 1
+        for: 5m
+        labels:
+          severity: warning
+          service: artex-control
+        annotations:
+          summary: "ARTEX scan/worker running longer than the stuck threshold"
+          description: "A scan has been running beyond ARTEX_ALERT_WORKER_STUCK_SECONDS (or runner proxy tasks are stuck)."
+
+      - alert: ArtexUnexpectedEgressDeny
+        expr: |
+          artex_alerts_active{alert="unexpected_deny"} == 1
+          or increase(artex_egress_decisions_total{decision="deny",reason_class=~"auth_error|config_error"}[5m]) > 0
+        for: 1m
+        labels:
+          severity: warning
+          service: artex-egress
+        annotations:
+          summary: "ARTEX unexpected egress deny (auth/config error or abnormal deny volume)"
+          description: "Egress denials caused by proxy auth/config failure or a sudden deny spike; investigate policy/control-state or credentials."

@@ -1,0 +1,160 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/soneylegal/artex-devsecops/schemas/ocsf-1.10-artex-profile.schema.json",
+  "title": "ARTEX OCSF 1.10 API Activity + Security Control profile",
+  "description": "Perfil de exportação ARTEX para eventos artex.audit/v1 usando OCSF 1.10.0 API Activity (class_uid 6003, category_uid 6) e perfil security_control. Campos de correlação com o ledger ficam em unmapped.artex.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "class_uid", "class_name", "category_uid", "category_name", "activity_id", "activity_name",
+    "type_uid", "type_name", "time", "metadata", "severity_id", "severity", "status_id", "status",
+    "status_detail", "action_id", "action", "disposition_id", "disposition", "is_alert",
+    "actor", "api", "src_endpoint", "unmapped"
+  ],
+  "properties": {
+    "class_uid": {"type": "integer", "const": 6003},
+    "class_name": {"type": "string", "const": "API Activity"},
+    "category_uid": {"type": "integer", "const": 6},
+    "category_name": {"type": "string", "const": "Application Activity"},
+    "activity_id": {"type": "integer", "enum": [1, 2, 3, 4, 5]},
+    "activity_name": {"type": "string", "enum": ["Create", "Read", "Update", "Delete", "List"]},
+    "type_uid": {"type": "integer", "minimum": 600301, "maximum": 600305},
+    "type_name": {"type": "string", "minLength": 1, "maxLength": 128},
+    "time": {"type": "integer", "minimum": 0},
+    "severity_id": {"type": "integer", "enum": [0, 1, 2, 3, 4, 5, 6, 99]},
+    "severity": {"type": "string", "minLength": 1, "maxLength": 64},
+    "status_id": {"type": "integer", "enum": [0, 1, 2, 99]},
+    "status": {"type": "string", "minLength": 1, "maxLength": 64},
+    "status_detail": {"type": "string", "maxLength": 512},
+    "action_id": {"type": "integer", "enum": [0, 1, 2, 3, 4, 99]},
+    "action": {"type": "string", "minLength": 1, "maxLength": 64},
+    "disposition_id": {"type": "integer", "enum": [0, 1, 2, 99]},
+    "disposition": {"type": "string", "minLength": 1, "maxLength": 64},
+    "is_alert": {"type": "boolean"},
+    "actor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["user"],
+      "properties": {
+        "user": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name"],
+          "properties": {
+            "name": {"type": "string", "minLength": 1, "maxLength": 255}
+          }
+        }
+      }
+    },
+    "api": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["operation", "service", "version"],
+      "properties": {
+        "operation": {"type": "string", "minLength": 1, "maxLength": 128},
+        "service": {"type": "string", "minLength": 1, "maxLength": 64},
+        "version": {"type": "string", "const": "v1"}
+      }
+    },
+    "src_endpoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "ip": {"type": "string", "minLength": 1, "maxLength": 128},
+        "hostname": {"type": "string", "minLength": 1, "maxLength": 255},
+        "domain": {"type": "string", "minLength": 1, "maxLength": 255},
+        "svc_name": {"type": "string", "minLength": 1, "maxLength": 64}
+      }
+    },
+    "dst_endpoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "ip": {"type": "string", "maxLength": 128},
+        "hostname": {"type": "string", "maxLength": 255},
+        "domain": {"type": "string", "maxLength": 255},
+        "port": {"type": "integer", "minimum": 0, "maximum": 65535}
+      }
+    },
+    "http_request": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "http_method": {"type": "string", "pattern": "^[A-Z][A-Z0-9-]{0,31}$"},
+        "url": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "scheme": {"type": "string", "enum": ["http", "https"]},
+            "hostname": {"type": "string", "maxLength": 255},
+            "port": {"type": "integer", "minimum": 1, "maximum": 65535},
+            "path": {"type": "string", "maxLength": 1024}
+          }
+        }
+      }
+    },
+    "http_response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code"],
+      "properties": {
+        "code": {"type": "integer", "minimum": 100, "maximum": 599}
+      }
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "product", "profiles", "log_name", "log_source"],
+      "properties": {
+        "version": {"type": "string", "const": "1.10.0"},
+        "product": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "vendor_name", "version"],
+          "properties": {
+            "name": {"type": "string", "const": "ARTEX"},
+            "vendor_name": {"type": "string", "const": "ARTEX"},
+            "version": {"type": "string", "minLength": 1, "maxLength": 64}
+          }
+        },
+        "profiles": {
+          "type": "array",
+          "const": ["security_control"]
+        },
+        "log_name": {"type": "string", "const": "artex.audit/v1"},
+        "log_source": {"type": "string", "enum": ["control", "egress", "ledger", "audit"]},
+        "correlation_uid": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "sequence": {"type": "integer", "minimum": 0}
+      }
+    },
+    "unmapped": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["artex"],
+      "properties": {
+        "artex": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["profile_schema", "ledger_schema", "event_type", "ledger_id", "task_id", "seq", "event_hash", "prev_hash", "decision"],
+          "properties": {
+            "profile_schema": {"type": "string", "const": "artex.ocsf-profile/v1"},
+            "ledger_schema": {"type": "string", "const": "artex.audit/v1"},
+            "event_type": {"type": "string", "enum": ["egress_decision", "approval_decision", "control_plane_decision", "auth_event", "token_event", "budget_event"]},
+            "ledger_id": {"type": "string", "maxLength": 255},
+            "task_id": {"type": "string", "maxLength": 255},
+            "seq": {"type": "integer", "minimum": 1},
+            "event_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+            "prev_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+            "decision": {"type": "string", "enum": ["allow", "deny", "error"]},
+            "policy_digest": {"type": "string", "maxLength": 128},
+            "action_hash": {"type": "string", "maxLength": 128}
+          }
+        }
+      }
+    }
+  }
+}

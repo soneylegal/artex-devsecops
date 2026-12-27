@@ -1,0 +1,12 @@
+HARBORLINE INSURANCE GROUP - PARTNER ONBOARDING CHECKLIST
+Revision: 2026-07-30
+
+[ ] Signed master agency agreement
+[ ] W-9 or equivalent tax form
+[ ] Errors & omissions certificate
+[ ] Producer licenses verified
+[ ] Banking details confirmed by phone callback
+[ ] Portal account created and MFA enrolled
+[ ] API token issued and stored in broker secret manager
+
+Partner operations: partners@harborline.example

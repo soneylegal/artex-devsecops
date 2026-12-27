@@ -1,0 +1,61 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  publish-production-images:
+    name: publish-production-images
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Login to GHCR
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Build and push production images
+        env:
+          TAG: ${{ github.ref_name }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          owner="$(printf '%s' "$OWNER" | tr '[:upper:]' '[:lower:]')"
+          source="https://github.com/${GITHUB_REPOSITORY}"
+          labels=(
+            --label "org.opencontainers.image.source=${source}"
+            --label "org.opencontainers.image.version=${TAG}"
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}"
+          )
+          publish() {
+            local name="$1"; shift
+            local image="ghcr.io/${owner}/${name}:${TAG}"
+            echo "Publishing ${image}"
+            docker build "${labels[@]}" -t "${image}" "$@"
+            docker push "${image}"
+          }
+          publish artex-pentest-lab-control -f engine/control/Dockerfile .
+          publish artex-pentest-lab-worker --build-arg INCLUDE_BROWSER=1 engine/worker
+          publish artex-pentest-lab-egress -f engine/egress/Dockerfile .
+          publish artex-pentest-lab-gw-llm gw
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" --verify-tag \
+              --title "ARTEX $GITHUB_REF_NAME" --generate-notes
+          fi

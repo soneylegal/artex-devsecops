@@ -1,0 +1,19 @@
+{
+  "backup_id": "20261222T190349Z-355d34ef",
+  "checks": {
+    "clean_restore_login_secret": true,
+    "encrypted_separate_keys": true,
+    "prune_rotation": true,
+    "restored_audit_ledger": true,
+    "restored_evidence_bundle": true,
+    "retention_dry_run_apply": true,
+    "retention_evidence_ledger_preserved": true,
+    "retention_report_redacted": true,
+    "verify_and_tamper_fail": true
+  },
+  "duration_seconds": 80.39,
+  "result": "PASS",
+  "schema_version": "artex.backup-drill/v1",
+  "task_id": "bk472410e91a",
+  "timestamp": "2026-12-22T19:04:31Z"
+}

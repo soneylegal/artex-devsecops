@@ -1,0 +1,19 @@
+diff --git a/app/claims/page.js b/app/claims/page.js
+index 1111111..2222222 100644
+--- a/app/claims/page.js
++++ b/app/claims/page.js
+@@ -1,3 +1,4 @@
+ export default function ClaimsPage() {
+-  return <main><h1>Claims</h1></main>;
++  const context = "SOURCE_CODE_SENTINEL_22";
++  return <main><h1>Claims</h1><p>{context}</p></main>;
+ }
+diff --git a/package-lock.json b/package-lock.json
+index 3333333..4444444 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -1,2 +1,3 @@
+ {
++  "lockfileVersion": 3,
+   "name": "source-aware-example-app"
+ }

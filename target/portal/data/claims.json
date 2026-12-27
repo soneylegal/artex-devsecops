@@ -1,0 +1,32 @@
+[
+  {
+    "id": "CLM-2026-0341",
+    "quote_id": "Q-2026-0102",
+    "broker_id": "BRK-1088",
+    "customer": "Blue Harbor Foods",
+    "kind": "Water damage - warehouse annex",
+    "amount": 12400,
+    "status": "open",
+    "created_at": "2026-09-29"
+  },
+  {
+    "id": "CLM-2026-0342",
+    "quote_id": "Q-2026-0101",
+    "broker_id": "BRK-1042",
+    "customer": "Northwind Logistics LLC",
+    "kind": "Cargo theft - route 41",
+    "amount": 7850,
+    "status": "review",
+    "created_at": "2026-09-30"
+  },
+  {
+    "id": "CLM-2026-0343",
+    "quote_id": "Q-2026-0106",
+    "broker_id": "BRK-1088",
+    "customer": "Orchid Manufacturing Co.",
+    "kind": "Employee injury - line 2",
+    "amount": 5200,
+    "status": "open",
+    "created_at": "2026-10-02"
+  }
+]

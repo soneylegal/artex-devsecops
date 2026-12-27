@@ -1,0 +1,188 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gateway-tests:
+    name: gateway-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Python 3.12
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install test dependencies
+        run: python3 -m pip install --disable-pip-version-check --requirement requirements-dev.txt
+      - name: Run gateway unit tests
+        env:
+          PYTHONPATH: gw
+        run: python3 -m unittest discover -s gw/tests -v
+      - name: Validate skills and prompt/model regression gate
+        run: |
+          set -euo pipefail
+          python3 scripts/skill_eval.py validate
+          python3 scripts/skill_eval.py gate --model deterministic-probe-v1
+
+  compose-and-secrets:
+    name: compose-and-secrets
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Set up Python 3.12
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Static syntax checks
+        run: |
+          python3 -m compileall -q gw
+          while IFS= read -r -d '' script; do
+            bash -n "$script"
+          done < <(find scripts target -type f -name '*.sh' -print0)
+      - name: Check tracked secrets guard
+        run: bash scripts/check-no-secrets.sh
+      - name: Validate Compose configuration
+        run: |
+          set -euo pipefail
+          cleanup() {
+            rm -f .env secrets/deepseek.key
+          }
+          trap cleanup EXIT
+          cp .env.example .env
+          printf 'ci-placeholder-not-a-secret\n' > secrets/deepseek.key
+          docker compose config --quiet
+          docker compose --profile elastic config --quiet
+          docker compose --env-file .env -f docker-compose.engine.yml config --quiet
+      - name: Install gitleaks
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/gitleaks.tar.gz \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  /tmp/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          /tmp/gitleaks detect --source . --redact --no-banner
+
+  target-smoke:
+    name: target-smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build target image
+        run: docker build --pull -t artex-target-ci:ci target
+      - name: Run target and verify health endpoint
+        run: |
+          set -euo pipefail
+          container_id=""
+          cleanup() {
+            if [ -n "$container_id" ]; then
+              docker rm -f "$container_id" >/dev/null 2>&1 || true
+            fi
+          }
+          trap cleanup EXIT
+          container_id="$(docker run -d \
+            -e PORTAL_PASSWORD=ci-placeholder-password \
+            -p 127.0.0.1:13000:3000 \
+            artex-target-ci:ci)"
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:13000/api/health > /tmp/target-health.json; then
+              cat /tmp/target-health.json
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs "$container_id"
+          exit 1
+
+  runner-sandbox-integration:
+    name: runner-sandbox-integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Python 3.12
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install test dependencies
+        run: python3 -m pip install --disable-pip-version-check --requirement requirements-dev.txt
+      - name: Run real runner/worker/egress integration
+        run: python3 scripts/engine_integration_smoke.py
+      - name: Run engine auth and secrets security smoke
+        run: python3 scripts/engine_auth_security_smoke.py
+      - name: Run control-plane RBAC and service-token smoke
+        run: python3 scripts/control_plane_smoke.py
+      - name: Run approvals, deterministic policy and kill-switch smoke
+        run: python3 scripts/approvals_smoke.py
+      - name: Run budgets, concurrency and hard-stop smoke
+        run: python3 scripts/budget_smoke.py
+      - name: Run evidence ledger, bundle and offline verifier smoke
+        run: python3 scripts/evidence_smoke.py
+      - name: Run backup, clean restore and retention drill smoke
+        run: python3 scripts/backup_restore_smoke.py
+      - name: Run non-interactive CLI and OpenAPI scan smoke
+        run: python3 scripts/ci_cli_smoke.py
+
+  browser-worker-smoke:
+    name: browser-worker-smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Python 3.12
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install test dependencies
+        run: python3 -m pip install --disable-pip-version-check --requirement requirements-dev.txt
+      - name: Run Playwright browser worker smoke
+        env:
+          ARTEX_BROWSER_SMOKE: "1"
+        run: python3 scripts/engine_integration_smoke.py
+
+  harborline-benchmark:
+    name: harborline-benchmark
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Python 3.12
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install benchmark dependencies
+        run: python3 -m pip install --disable-pip-version-check --requirement requirements-dev.txt
+      - name: Run isolated Harborline golden benchmark
+        run: python3 scripts/benchmark_smoke.py --output-dir benchmark-results
+      - name: Upload benchmark report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: harborline-benchmark-report
+          path: benchmark-results/
+          if-no-files-found: error
+          retention-days: 30

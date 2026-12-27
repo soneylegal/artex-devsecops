@@ -1,0 +1,42 @@
+name: artex-prod
+
+# Production override for docker-compose.engine.yml.
+# Keeps production state, keys, audit and LLM secret isolated from the repo's
+# staging/default engine-data tree. Start with:
+#   docker compose -p artex-prod --env-file .env.prod \
+#     -f docker-compose.engine.yml -f docker-compose.prod.yml up -d --build
+services:
+  engine-init:
+    volumes:
+      - ${ARTEX_PROD_ROOT:?defina ARTEX_PROD_ROOT no .env.prod}/data:/data
+      - ${ARTEX_PROD_ROOT:?defina ARTEX_PROD_ROOT no .env.prod}/keys:/keys
+      - ${ARTEX_PROD_ROOT:?defina ARTEX_PROD_ROOT no .env.prod}/control:/control
+
+  artex:
+    volumes:
+      - ${ARTEX_PROD_ROOT:?defina ARTEX_PROD_ROOT no .env.prod}/data:/app/data
+      - ${ARTEX_PROD_ROOT:?defina ARTEX_PROD_ROOT no .env.prod}/keys:/app/keys
+
+  control:
+    volumes:
+      - ${ARTEX_PROD_ROOT:?defina ARTEX_PROD_ROOT no .env.prod}/keys:/app/keys:ro
+      - ${ARTEX_PROD_ROOT:?defina ARTEX_PROD_ROOT no .env.prod}/control:/app/control
+      - ${ARTEX_PROD_ROOT:?defina ARTEX_PROD_ROOT no .env.prod}/data/egress-audit:/app/egress-audit
+
+  artex-runner:
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${ARTEX_PROD_ROOT:?defina ARTEX_PROD_ROOT no .env.prod}/data/tasks:/app/data/tasks
+      - ${ARTEX_PROD_ROOT:?defina ARTEX_PROD_ROOT no .env.prod}/data/egress-audit:/app/data/egress-audit
+    environment:
+      ARTEX_WORKSPACE_ROOT: /app/data/tasks
+      ARTEX_HOST_WORKSPACE_ROOT: ${ARTEX_PROD_ROOT:?defina ARTEX_PROD_ROOT no .env.prod}/data/tasks
+      ARTEX_AUDIT_ROOT: /app/data/egress-audit
+      ARTEX_HOST_AUDIT_ROOT: ${ARTEX_PROD_ROOT:?defina ARTEX_PROD_ROOT no .env.prod}/data/egress-audit
+
+  gw-llm:
+    volumes:
+      - ${ARTEX_PROD_DEEPSEEK_KEY_FILE:?defina ARTEX_PROD_DEEPSEEK_KEY_FILE no .env.prod}:/run/secrets/deepseek_api_key:ro
+
+  target:
+    profiles: ["lab-target"]

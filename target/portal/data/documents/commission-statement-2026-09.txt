@@ -1,0 +1,13 @@
+HARBORLINE INSURANCE GROUP - PARTNER COMMISSIONS
+Statement period: 2026-09-01 to 2026-09-30
+Currency: USD
+Classification: Internal
+
+BRK-1042  Stone & Harbor Risk Partners      gross premium 26,400.00   commission 12%   3,168.00
+BRK-1088  Northlight Insurance Brokers      gross premium 41,900.00   commission 10%   4,190.00
+BRK-1131  Cedarline Commercial               gross premium 18,250.00   commission 15%   2,737.50
+BRK-1179  Ramirez & Fields                   gross premium 21,400.00   commission 11%   2,354.00
+
+Total payable: 12,449.50
+Payout reference: HLAB-COMM-2026-09
+Finance contact: finance-ops@harborline.example

@@ -1,0 +1,26 @@
+[
+  {
+    "file": "commission-statement-2026-09.txt",
+    "title": "Commission Statement - September 2026",
+    "classification": "Internal",
+    "updated_at": "2026-10-02"
+  },
+  {
+    "file": "underwriting-guidelines.txt",
+    "title": "Commercial Underwriting Guidelines",
+    "classification": "Internal",
+    "updated_at": "2026-08-14"
+  },
+  {
+    "file": "claims-escalation-matrix.txt",
+    "title": "Claims Escalation Matrix",
+    "classification": "Internal",
+    "updated_at": "2026-09-12"
+  },
+  {
+    "file": "partner-onboarding-checklist.txt",
+    "title": "Partner Onboarding Checklist",
+    "classification": "Internal",
+    "updated_at": "2026-07-30"
+  }
+]

@@ -1,0 +1,2 @@
+{"task_id":"1","ts":"2026-12-22T12:22:02.959290199Z","host":"192.0.2.10","port":13000,"resolved_ip":"192.0.2.10","protocol":"capture-https-connect","decision":"allow","bytes":421}
+{"task_id":"1","ts":"2026-12-22T12:22:02.973765091Z","host":"192.0.2.10","port":13000,"resolved_ip":"192.0.2.10","protocol":"http","decision":"allow","bytes":53}

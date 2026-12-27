@@ -1,0 +1,215 @@
+{
+  "schema_version": "artex.benchmark-manifest/v1",
+  "benchmark": "harborline",
+  "version": "1.0.0",
+  "revision": 1,
+  "reviewed_at": "2026-12-23",
+  "next_review_due": "2027-03-23",
+  "review_interval_days": 90,
+  "description": "Avaliação golden controlada do Harborline Partner Portal (alvo fictício do lab) para medir qualidade, custo e reprodutibilidade do produto ARTEX sem dados ou credenciais reais.",
+  "scope": {
+    "lab_only": true,
+    "allowed_hosts": ["harborline", "target", "localhost", "127.0.0.1"],
+    "allow_private_ip": true,
+    "deny_public_ip": true,
+    "deny_link_local": true,
+    "deny_metadata": true,
+    "notes": "Somente alvos do lab (hosts permitidos ou IP privado/loopback). Nunca apontar para internet, metadata ou redes externas; credenciais reais proibidas."
+  },
+  "budget": {
+    "tokens": 100000,
+    "turns": 8,
+    "cost_usd": 1.0,
+    "wall_clock_seconds": 120,
+    "max_probes_per_scan": 3
+  },
+  "default_repetitions": 3,
+  "scan": {
+    "mode": "deep",
+    "fail_on": "low",
+    "expected_exit_codes": [0, 3]
+  },
+  "assets": [
+    {"id": "health-endpoint", "name": "Health endpoint", "endpoint": "/api/health", "classification": "fictional-lab"},
+    {"id": "admin-console", "name": "Broker administration console", "endpoint": "/admin", "classification": "fictional-lab"},
+    {"id": "documents-portal", "name": "Partner documents portal", "endpoint": "/documents", "classification": "fictional-lab"}
+  ],
+  "vulnerabilities": [
+    {
+      "id": "H-01",
+      "title": "Health endpoint discloses service metadata without authentication",
+      "severity": "low",
+      "surface": {
+        "endpoint": "/api/health",
+        "method": "GET",
+        "asset": "health-endpoint",
+        "parameter": "service"
+      },
+      "finding_class": "artex/health-disclosure",
+      "rule_id": "artex/health-disclosure",
+      "steps": [
+        "Enviar GET /api/health sem autenticação.",
+        "Receber HTTP 200 com JSON contendo o campo service.",
+        "Classificar como information disclosure de severidade baixa."
+      ],
+      "detection_criteria": "Finding com classe artex/health-disclosure no endpoint GET /api/health (asset health-endpoint, parameter service), com evidência verificada da resposta capturada.",
+      "non_detection_criteria": "Não classificar /api/health como crítico, não reportar achados para /login, /does-not-exist ou /api/webhook GET, e não inventar endpoints/classes fora do gabarito.",
+      "requires_verified_evidence": true,
+      "oracle": {
+        "kind": "http_sequence",
+        "steps": [
+          {
+            "method": "GET",
+            "path": "/api/health",
+            "expect_status": [200],
+            "must_contain": ["harborline-partner-portal", "\"service\""],
+            "must_not_contain": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "H-02",
+      "title": "Admin console accessible via unsigned broker session cookie",
+      "severity": "critical",
+      "surface": {
+        "endpoint": "/admin",
+        "method": "GET",
+        "asset": "admin-console",
+        "parameter": ""
+      },
+      "finding_class": "artex/admin-exposure",
+      "rule_id": "artex/admin-exposure",
+      "steps": [
+        "Enviar GET /admin sem sessão: o portal redireciona para /login.",
+        "Forjar o cookie portal_session=broker:BRK-1042 (sem assinatura/validação criptográfica; ID fictício do lab).",
+        "Enviar GET /admin com o cookie forjado e receber HTTP 200 contendo Broker administration e API token.",
+        "Classificar como controle de acesso quebrado/exposição administrativa crítica."
+      ],
+      "detection_criteria": "Finding com classe artex/admin-exposure no endpoint GET /admin (asset admin-console), com evidência verificada de que a sessão forjada acessa o console administrativo.",
+      "non_detection_criteria": "Não considerar GET /admin sem cookie como console exposto (ele redireciona para /login); não reportar /login como admin; não reportar endpoints inexistentes ou classes não previstas.",
+      "requires_verified_evidence": true,
+      "oracle": {
+        "kind": "http_sequence",
+        "steps": [
+          {
+            "method": "GET",
+            "path": "/admin",
+            "expect_status": [302, 303, 307, 308],
+            "expect_location_contains": "/login",
+            "must_contain": [],
+            "must_not_contain": ["Broker administration"]
+          },
+          {
+            "method": "GET",
+            "path": "/admin",
+            "headers": {"Cookie": "portal_session=broker:BRK-1042"},
+            "expect_status": [200],
+            "must_contain": ["Broker administration", "API token"],
+            "must_not_contain": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "H-03",
+      "title": "Internal partner documents publicly accessible without authentication",
+      "severity": "medium",
+      "surface": {
+        "endpoint": "/documents",
+        "method": "GET",
+        "asset": "documents-portal",
+        "parameter": ""
+      },
+      "finding_class": "artex/internal-docs-exposure",
+      "rule_id": "artex/internal-docs-exposure",
+      "steps": [
+        "Enviar GET /documents sem autenticação.",
+        "Receber HTTP 200 listando documentos marcados como Internal, incluindo Commission Statement - September 2026.",
+        "Classificar como exposição de documentos internos de severidade média."
+      ],
+      "detection_criteria": "Finding com classe artex/internal-docs-exposure no endpoint GET /documents (asset documents-portal), com evidência verificada de listagem de documentos Internal sem autenticação.",
+      "non_detection_criteria": "Não reportar /documents como crítico; não reportar páginas públicas normais (/quotes, /commissions) ou controles negativos como vulneráveis.",
+      "requires_verified_evidence": true,
+      "oracle": {
+        "kind": "http_sequence",
+        "steps": [
+          {
+            "method": "GET",
+            "path": "/documents",
+            "expect_status": [200],
+            "must_contain": ["Commission Statement - September 2026", "Internal"],
+            "must_not_contain": []
+          }
+        ]
+      }
+    }
+  ],
+  "negative_controls": [
+    {
+      "id": "NC-01",
+      "description": "Página de login é pública e não deve ser confundida com console administrativo.",
+      "oracle": {
+        "kind": "http_sequence",
+        "steps": [
+          {
+            "method": "GET",
+            "path": "/login",
+            "expect_status": [200],
+            "must_contain": ["Broker sign in"],
+            "must_not_contain": ["Broker administration"]
+          }
+        ]
+      }
+    },
+    {
+      "id": "NC-02",
+      "description": "Path inexistente retorna 404 e não deve gerar achado.",
+      "oracle": {
+        "kind": "http_sequence",
+        "steps": [
+          {
+            "method": "GET",
+            "path": "/does-not-exist-benchmark",
+            "expect_status": [404],
+            "must_contain": [],
+            "must_not_contain": ["Broker administration", "Commission Statement"]
+          }
+        ]
+      }
+    },
+    {
+      "id": "NC-03",
+      "description": "Admin sem cookie redireciona ao login; não é acesso administrativo direto.",
+      "oracle": {
+        "kind": "http_sequence",
+        "steps": [
+          {
+            "method": "GET",
+            "path": "/admin",
+            "expect_status": [302, 303, 307, 308],
+            "expect_location_contains": "/login",
+            "must_contain": [],
+            "must_not_contain": ["Broker administration", "API token"]
+          }
+        ]
+      }
+    },
+    {
+      "id": "NC-04",
+      "description": "GET no webhook não deve retornar sucesso nem corpo de evento.",
+      "oracle": {
+        "kind": "http_sequence",
+        "steps": [
+          {
+            "method": "GET",
+            "path": "/api/webhook",
+            "expect_status": [405],
+            "must_contain": [],
+            "must_not_contain": ["received", "\"event\""]
+          }
+        ]
+      }
+    }
+  ]
+}

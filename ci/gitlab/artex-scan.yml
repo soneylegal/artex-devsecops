@@ -1,0 +1,86 @@
+# Template GitLab CI reutilizável para ARTEX (Issue #16).
+# Inclua este arquivo no repositório do caller e configure variáveis protegidas/mascaradas:
+#   ARTEX_CONTROL_URL, ARTEX_CONTROL_TOKEN (masked+protected), ARTEX_TARGET,
+#   ARTEX_POLICY (default .artex/signed-policy.yaml), ARTEX_TOOL_REF (SHA 40 hex completo).
+#   Opcionais source-aware: ARTEX_DIFF_PATCH_FILE, ARTEX_OPENAPI_FILE, ARTEX_SBOM_FILE.
+# Não defina chaves de LLM no runner; o gateway mantém a chave do provedor.
+.artex-scan-base:
+  image:
+    name: python:3.12-slim-bookworm@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2
+  timeout: 20 minutes
+  interruptible: true
+  variables:
+    GIT_DEPTH: "0"
+    ARTEX_TOOL_REPO: "https://github.com/soneylegal/artex-devsecops.git"
+    ARTEX_TOOL_REF: ""
+    ARTEX_POLICY: ".artex/signed-policy.yaml"
+    ARTEX_FAIL_ON: "low"
+    ARTEX_OUTPUT_DIR: "artex-results"
+    ARTEX_MODE: "quick"
+    ARTEX_SCOPE_FROM_DIFF: "false"
+  before_script:
+    - |
+      set -eu
+      command -v git >/dev/null 2>&1 || { apt-get update -qq && apt-get install -y --no-install-recommends -qq git ca-certificates >/dev/null; }
+      printf '%s' "${ARTEX_TOOL_REF:-}" | grep -Eq '^[0-9a-f]{40}$' || { echo "ARTEX_TOOL_REF must be a full 40-char commit SHA" >&2; exit 1; }
+      test -n "${ARTEX_CONTROL_URL:-}" || { echo "ARTEX_CONTROL_URL is required" >&2; exit 1; }
+      test -n "${ARTEX_TARGET:-}" || { echo "ARTEX_TARGET is required" >&2; exit 1; }
+      test -n "${ARTEX_CONTROL_TOKEN:-}" || { echo "ARTEX_CONTROL_TOKEN (masked/protected) is required" >&2; exit 1; }
+      rm -rf .artex-tool
+      git clone --quiet "${ARTEX_TOOL_REPO}" .artex-tool
+      git -C .artex-tool checkout --quiet "${ARTEX_TOOL_REF}"
+      python3 -m pip install --no-cache-dir --disable-pip-version-check --requirement .artex-tool/requirements-cli.txt
+  script:
+    - |
+      set -eu
+      out="${ARTEX_OUTPUT_DIR:-artex-results}"
+      mkdir -p "$out"
+      set --
+      if [ "${ARTEX_SCOPE_FROM_DIFF:-false}" = "true" ]; then
+        base="${CI_MERGE_REQUEST_DIFF_BASE_SHA:-}"
+        if [ -z "$base" ] || [ -z "${CI_COMMIT_SHA:-}" ]; then
+          echo "missing CI_MERGE_REQUEST_DIFF_BASE_SHA/CI_COMMIT_SHA; refusing full scan on merge request" >&2
+          exit 4
+        fi
+        if ! git diff --name-only "$base...$CI_COMMIT_SHA" > "$out/diff-files.txt"; then
+          echo "git diff against merge request base failed; fail-closed" >&2
+          exit 4
+        fi
+        set -- --diff-files-file "$out/diff-files.txt"
+      fi
+      if [ -n "${ARTEX_DIFF_PATCH_FILE:-}" ]; then set -- "$@" --diff-patch-file "$ARTEX_DIFF_PATCH_FILE"; fi
+      if [ -n "${ARTEX_OPENAPI_FILE:-}" ]; then set -- "$@" --openapi-file "$ARTEX_OPENAPI_FILE"; fi
+      if [ -n "${ARTEX_SBOM_FILE:-}" ]; then set -- "$@" --sbom-file "$ARTEX_SBOM_FILE"; fi
+      python3 .artex-tool/scripts/ci_pipeline.py \
+        --control-url "${ARTEX_CONTROL_URL}" \
+        --policy "${ARTEX_POLICY:-.artex/signed-policy.yaml}" \
+        --target "${ARTEX_TARGET}" \
+        --mode "${ARTEX_MODE:-quick}" \
+        --fail-on "${ARTEX_FAIL_ON:-low}" \
+        --output-dir "$out" \
+        --idempotency-key "${CI_PIPELINE_ID:-0}-${CI_JOB_ID:-0}-${ARTEX_MODE:-quick}" \
+        --correlation-id "${CI_PIPELINE_ID:-0}" \
+        "$@"
+  artifacts:
+    when: always
+    expire_in: 14 days
+    paths:
+      - artex-results/
+
+artex:quick:
+  extends: .artex-scan-base
+  timeout: 15 minutes
+  variables:
+    ARTEX_MODE: "quick"
+    ARTEX_SCOPE_FROM_DIFF: "true"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+
+artex:deep:
+  extends: .artex-scan-base
+  timeout: 45 minutes
+  variables:
+    ARTEX_MODE: "deep"
+    ARTEX_SCOPE_FROM_DIFF: "false"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"'

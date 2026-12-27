@@ -1,0 +1,59 @@
+{
+  "bundle_available": false,
+  "correlation_id": "ci-123",
+  "created_at": "2026-12-22T18:00:00Z",
+  "error": "",
+  "exit_code": 3,
+  "fail_on": "low",
+  "findings": [
+    {
+      "evidence_count": 1,
+      "fingerprint": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "id": "1",
+      "links": {
+        "evidence": "/control/evidence/findings/1",
+        "self": "/control/evidence/findings/1"
+      },
+      "severity": "low",
+      "status": "open",
+      "title": "Unauthenticated health endpoint discloses service information",
+      "verification_status": "unverified",
+      "verified_evidence_count": 1,
+      "version": 2
+    }
+  ],
+  "links": {
+    "findings": "/control/evidence/findings?task_id=scn-0123456789abcdef",
+    "report": "/control/scans/scn-0123456789abcdef/report",
+    "self": "/control/scans/scn-0123456789abcdef"
+  },
+  "mode": "quick",
+  "policy_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "policy_sha256": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "probes": [
+    {
+      "bytes": 57,
+      "http_status": 200,
+      "method": "GET",
+      "outcome": "ok",
+      "path": "/api/health",
+      "sha256": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    }
+  ],
+  "requested_by": "ci-operator",
+  "retest_of_finding_id": null,
+  "scan_id": "scn-0123456789abcdef",
+  "schema_version": "artex.scan-report/v1",
+  "scope_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "status": "completed",
+  "summary": {
+    "approval_id": null,
+    "by_severity": {"info": 0, "low": 1, "medium": 0, "high": 0, "critical": 0},
+    "fail_on": "low",
+    "findings_count": 1,
+    "gate_failed": true,
+    "skipped_by_policy": 0
+  },
+  "target_url": "http://192.0.2.10:13000",
+  "task_id": "scn-0123456789abcdef"
+}

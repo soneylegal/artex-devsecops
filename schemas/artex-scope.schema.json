@@ -1,0 +1,236 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/soneylegal/artex-devsecops/schemas/artex-scope.schema.json",
+  "title": "ARTEX Scope Policy",
+  "description": "Contrato versionado de escopo autorizado para tarefas do ARTEX/Harborline.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["apiVersion", "kind", "metadata", "spec"],
+  "properties": {
+    "apiVersion": {"const": "artex.security/v1"},
+    "kind": {"const": "ScopePolicy"},
+    "metadata": {"$ref": "#/$defs/metadata"},
+    "spec": {"$ref": "#/$defs/spec"},
+    "approval": {"$ref": "#/$defs/approval"}
+  },
+  "$defs": {
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "minLength": 20,
+      "maxLength": 40
+    },
+    "nonEmpty": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512,
+      "pattern": ".*\\S.*"
+    },
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+    },
+    "methods": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Z][A-Z0-9-]{0,15}$"
+      }
+    },
+    "paths": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^/[^\\s\\x00-\\x1f\\x7f\\\\]*$",
+        "maxLength": 1024
+      }
+    },
+    "ports": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {"type": "integer", "minimum": 1, "maximum": 65535}
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "project", "owner", "ticket", "validFrom", "expiresAt"],
+      "properties": {
+        "name": {"$ref": "#/$defs/slug"},
+        "project": {"$ref": "#/$defs/nonEmpty"},
+        "owner": {"$ref": "#/$defs/nonEmpty"},
+        "ticket": {"$ref": "#/$defs/nonEmpty"},
+        "description": {"type": "string", "maxLength": 1024},
+        "validFrom": {"$ref": "#/$defs/timestamp"},
+        "expiresAt": {"$ref": "#/$defs/timestamp"}
+      }
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "value", "ports"],
+      "properties": {
+        "id": {"$ref": "#/$defs/slug"},
+        "type": {"enum": ["ip", "cidr", "domain", "wildcard_domain"]},
+        "value": {"$ref": "#/$defs/nonEmpty"},
+        "ports": {"$ref": "#/$defs/ports"},
+        "paths": {"$ref": "#/$defs/paths"},
+        "methods": {"$ref": "#/$defs/methods"}
+      },
+      "allOf": [
+        {
+          "if": {"required": ["paths"]},
+          "then": {"required": ["methods"]}
+        }
+      ]
+    },
+    "deny": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "value"],
+      "properties": {
+        "id": {"$ref": "#/$defs/slug"},
+        "type": {"enum": ["ip", "cidr", "domain", "wildcard_domain", "domain_suffix", "path", "port"]},
+        "value": {
+          "oneOf": [
+            {"$ref": "#/$defs/nonEmpty"},
+            {"type": "integer", "minimum": 1, "maximum": 65535}
+          ]
+        },
+        "ports": {"$ref": "#/$defs/ports"},
+        "paths": {"$ref": "#/$defs/paths"},
+        "methods": {"$ref": "#/$defs/methods"},
+        "reason": {"type": "string", "maxLength": 512}
+      }
+    },
+    "window": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["start", "end"],
+      "properties": {
+        "start": {"$ref": "#/$defs/timestamp"},
+        "end": {"$ref": "#/$defs/timestamp"}
+      }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["requestsPerSecond", "maxConcurrent", "maxRequestBodyBytes", "budgets"],
+      "properties": {
+        "requestsPerSecond": {"type": "number", "exclusiveMinimum": 0, "maximum": 1000},
+        "maxConcurrent": {"type": "integer", "minimum": 1, "maximum": 1024},
+        "maxRequestBodyBytes": {"type": "integer", "minimum": 1, "maximum": 1073741824},
+        "budgets": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["tokens", "turns", "costUsd", "wallClockSeconds"],
+          "properties": {
+            "tokens": {"type": "integer", "minimum": 1},
+            "turns": {"type": "integer", "minimum": 1},
+            "costUsd": {"type": "number", "minimum": 0},
+            "wallClockSeconds": {"type": "integer", "minimum": 1}
+          }
+        }
+      }
+    },
+    "credential": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "ref"],
+      "properties": {
+        "name": {"$ref": "#/$defs/slug"},
+        "ref": {
+          "type": "string",
+          "pattern": "^(vault|env|secret)://[A-Za-z0-9._/-]+$",
+          "maxLength": 512
+        }
+      }
+    },
+    "redirects": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["maxHops", "revalidate"],
+      "properties": {
+        "maxHops": {"type": "integer", "minimum": 0, "maximum": 10},
+        "revalidate": {"const": true}
+      }
+    },
+    "spec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "defaultAction",
+        "targets",
+        "window",
+        "limits",
+        "approvers",
+        "forbiddenActions",
+        "redirects"
+      ],
+      "properties": {
+        "defaultAction": {"const": "deny"},
+        "targets": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"$ref": "#/$defs/target"}
+        },
+        "deny": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/deny"}
+        },
+        "window": {"$ref": "#/$defs/window"},
+        "limits": {"$ref": "#/$defs/limits"},
+        "credentials": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/credential"}
+        },
+        "forbiddenActions": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "destructive_write",
+              "denial_of_service",
+              "persistence",
+              "lateral_movement",
+              "data_exfiltration",
+              "credential_harvesting",
+              "evasion"
+            ]
+          }
+        },
+        "approvers": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"$ref": "#/$defs/nonEmpty"}
+        },
+        "redirects": {"$ref": "#/$defs/redirects"}
+      }
+    },
+    "approval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["approvedBy", "approvedAt", "digest", "signature"],
+      "properties": {
+        "approvedBy": {"$ref": "#/$defs/nonEmpty"},
+        "approvedAt": {"$ref": "#/$defs/timestamp"},
+        "digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+        "signature": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["algorithm", "keyId", "value"],
+          "properties": {
+            "algorithm": {"const": "ed25519"},
+            "keyId": {"$ref": "#/$defs/nonEmpty"},
+            "value": {"type": "string", "minLength": 64, "maxLength": 512}
+          }
+        }
+      }
+    }
+  }
+}

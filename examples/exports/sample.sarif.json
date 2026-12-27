@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "runs": [
+    {
+      "automationDetails": {
+        "id": "artex/scan/scn-0123456789abcdef"
+      },
+      "invocations": [
+        {
+          "endTimeUtc": "2026-12-22T18:00:01Z",
+          "executionSuccessful": true
+        }
+      ],
+      "properties": {
+        "artex": {
+          "project": "example",
+          "scan_id": "scn-0123456789abcdef",
+          "target": "http://192.0.2.10:13000",
+          "task_id": "scn-0123456789abcdef"
+        }
+      },
+      "results": [
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "http://192.0.2.10:13000/api/health",
+                  "kind": "resource",
+                  "name": "Unauthenticated health endpoint discloses service information"
+                }
+              ]
+            }
+          ],
+          "message": {
+            "text": "Unauthenticated health endpoint discloses service information"
+          },
+          "partialFingerprints": {
+            "artexFindingFingerprint/v1": "a6b10f51ed2b2a4d67e0ace3394a7efd985f24312919cb502efdcaef5af6f2ac"
+          },
+          "properties": {
+            "artex": {
+              "evidence_links": [
+                "/control/evidence/findings/1"
+              ],
+              "finding_fingerprint": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "finding_id": "1",
+              "method": "GET",
+              "path": "/api/health",
+              "rule_id": "artex/health-disclosure",
+              "scan_id": "scn-0123456789abcdef",
+              "severity": "low",
+              "target": "http://192.0.2.10:13000",
+              "task_id": "scn-0123456789abcdef",
+              "verification_status": "verified"
+            },
+            "security-severity": "3.0",
+            "tags": [
+              "security",
+              "black-box"
+            ]
+          },
+          "ruleId": "artex/health-disclosure",
+          "ruleIndex": 0
+        }
+      ],
+      "tool": {
+        "driver": {
+          "informationUri": "https://github.com/soneylegal/artex-devsecops",
+          "name": "ARTEX",
+          "rules": [
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "A black-box probe found an unauthenticated health endpoint returning service metadata."
+              },
+              "helpUri": "https://github.com/soneylegal/artex-devsecops/blob/main/docs/design/exports-sarif-ocsf.md",
+              "id": "artex/health-disclosure",
+              "name": "HealthDisclosure",
+              "properties": {
+                "security-severity": "3.0",
+                "tags": [
+                  "security",
+                  "information-disclosure",
+                  "black-box"
+                ]
+              },
+              "shortDescription": {
+                "text": "Unauthenticated health endpoint discloses service information"
+              }
+            }
+          ],
+          "semanticVersion": "1.0.0",
+          "version": "1.0.0"
+        }
+      }
+    }
+  ],
+  "version": "2.1.0"
+}

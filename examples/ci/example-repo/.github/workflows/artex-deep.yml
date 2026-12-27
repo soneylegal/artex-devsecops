@@ -1,0 +1,60 @@
+name: ARTEX Deep Scan (schedule/manual)
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+    inputs:
+      fail_on:
+        description: Severidade mínima que reprova o gate
+        type: choice
+        default: low
+        options: [none, info, low, medium, high, critical]
+
+permissions:
+  contents: read
+  security-events: write
+
+concurrency:
+  group: artex-deep-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  artex-deep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout caller repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Validate pinned ARTEX tool ref (full 40-hex SHA)
+        env:
+          ARTEX_TOOL_REF: ${{ vars.ARTEX_TOOL_REF }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$ARTEX_TOOL_REF" | grep -Eq '^[0-9a-f]{40}$' || {
+            echo "ARTEX_TOOL_REF must be a full 40-char commit SHA" >&2
+            exit 1
+          }
+
+      - name: Checkout ARTEX tool at pinned SHA
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: soneylegal/artex-devsecops
+          ref: ${{ vars.ARTEX_TOOL_REF }}
+          path: .artex-tool
+
+      - name: Run ARTEX deep scan (full policy scope)
+        uses: ./.artex-tool
+        with:
+          control-url: ${{ vars.ARTEX_CONTROL_URL }}
+          token: ${{ secrets.ARTEX_CONTROL_TOKEN }}
+          policy: ${{ vars.ARTEX_POLICY || '.artex/signed-policy.yaml' }}
+          target: ${{ vars.ARTEX_TARGET_URL }}
+          mode: deep
+          fail-on: ${{ inputs.fail_on || vars.ARTEX_FAIL_ON || 'low' }}
+          scope-from-diff: "false"
+          upload-sarif: "true"
+          artifact-name: artex-deep
+          retention-days: "14"

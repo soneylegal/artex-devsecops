@@ -1,0 +1,65 @@
+apiVersion: artex.security/v1
+kind: ScopePolicy
+metadata:
+  name: harborline-lab-spike
+  project: artex-harborline-lab
+  owner: security-engineering
+  ticket: LAB-0001
+  description: Exemplo ilustrativo do alvo fictício Harborline no laboratório local. Ajuste o IP ao ambiente de execução.
+  validFrom: "2026-12-22T00:00:00Z"
+  expiresAt: "2026-12-31T23:59:59Z"
+spec:
+  defaultAction: deny
+  targets:
+    - id: harborline-api
+      type: ip
+      value: 192.0.2.10
+      ports: [13000]
+      paths: ["/api/health", "/claims"]
+      methods: [GET, HEAD, POST]
+  deny:
+    - id: metadata-v4
+      type: ip
+      value: 169.254.169.254
+      reason: metadata de instância
+    - id: metadata-v6
+      type: ip
+      value: fd00:ec2::254
+      reason: metadata IPv6
+    - id: link-local
+      type: cidr
+      value: 169.254.0.0/16
+      reason: link-local
+    - id: loopback
+      type: cidr
+      value: 127.0.0.0/8
+      reason: loopback nunca é permitido
+    - id: admin-post
+      type: path
+      value: /admin
+      methods: [POST, PUT, DELETE]
+      reason: ações administrativas exigem outro escopo e aprovação
+  window:
+    start: "2026-12-22T12:00:00Z"
+    end: "2026-12-22T18:00:00Z"
+  limits:
+    requestsPerSecond: 5
+    maxConcurrent: 2
+    maxRequestBodyBytes: 65536
+    budgets:
+      tokens: 100000
+      turns: 8
+      costUsd: 1.00
+      wallClockSeconds: 300
+  credentials: []
+  forbiddenActions:
+    - destructive_write
+    - denial_of_service
+    - persistence
+    - lateral_movement
+    - data_exfiltration
+  approvers:
+    - soneylegal
+  redirects:
+    maxHops: 3
+    revalidate: true

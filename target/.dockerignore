@@ -1,0 +1,5 @@
+portal/node_modules
+portal/.next
+portal/data/uploads/*
+!portal/data/uploads/.gitkeep
+portal/*.log

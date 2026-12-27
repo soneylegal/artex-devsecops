@@ -1,0 +1,185 @@
+name: ARTEX Scan
+description: Executa scan quick/deep não interativo do ARTEX via control plane, gera SARIF/JSON/OCSF/evidências e publica resumo/artefatos.
+author: soneylegal
+branding:
+  icon: shield
+  color: blue
+inputs:
+  control-url:
+    description: URL do control gateway (ex. http://127.0.0.1:8787 ou endpoint privado do runner)
+    required: true
+  token:
+    description: Service token ARTEX (artx_svc_... com tasks:read/tasks:write); nunca use chave de LLM
+    required: true
+  policy:
+    description: Caminho para política .artex-scope.yaml assinada no repositório do caller
+    required: true
+  target:
+    description: Origem do alvo autorizado (http/https, sem credenciais/query/path)
+    required: true
+  mode:
+    description: quick (PR/diff) ou deep (schedule/manual)
+    required: false
+    default: quick
+  fail-on:
+    description: Severidade mínima que reprova o gate (none|info|low|medium|high|critical)
+    required: false
+    default: low
+  scope-from-diff:
+    description: auto (true em pull_request), true ou false; restringe probes aos recursos mapeados do diff
+    required: false
+    default: auto
+  diff-base:
+    description: Ref base para git diff (default origin/GITHUB_BASE_REF)
+    required: false
+    default: ""
+  diff-files-file:
+    description: Arquivo newline-separated com arquivos alterados (avançado/testes; substitui git diff)
+    required: false
+    default: ""
+  diff-patch-file:
+    description: Arquivo unified diff/patch do PR/MR (parseado localmente; só metadados mínimos seguem ao control)
+    required: false
+    default: ""
+  openapi-file:
+    description: Arquivo OpenAPI/Swagger JSON/YAML para derivar endpoints/parâmetros priorizados
+    required: false
+    default: ""
+  sbom-file:
+    description: Arquivo CycloneDX JSON SBOM para priorizar componentes afetados
+    required: false
+    default: ""
+  upload-sarif:
+    description: Envia findings.sarif ao GitHub Code Scanning (requer security-events write no caller)
+    required: false
+    default: "true"
+  artifact-name:
+    description: Nome base do artifact de resultados
+    required: false
+    default: artex-scan
+  retention-days:
+    description: Retenção do artifact em dias
+    required: false
+    default: "14"
+  output-dir:
+    description: Diretório local de saída dos artefatos
+    required: false
+    default: artex-results
+  idempotency-key:
+    description: Chave idempotente (default gh-<run_id>-<attempt>-<job>)
+    required: false
+    default: ""
+  correlation-id:
+    description: Correlação do pipeline (default gh-<run_id>-<attempt>)
+    required: false
+    default: ""
+  wait-seconds:
+    description: Timeout de espera do scan em segundos
+    required: false
+    default: "120"
+outputs:
+  scan-id:
+    description: ID do scan criado
+    value: ${{ steps.scan.outputs.scan-id }}
+  exit-code:
+    description: Exit code ARTEX (0 ok, 1 operacional, 2 uso, 3 achados, 4 política/escopo, 5 aprovação pendente)
+    value: ${{ steps.scan.outputs.exit-code }}
+  status:
+    description: Status do scan/resultado
+    value: ${{ steps.scan.outputs.status }}
+  findings-count:
+    description: Quantidade de findings
+    value: ${{ steps.scan.outputs.findings-count }}
+  sarif-file:
+    description: Caminho do SARIF gerado
+    value: ${{ steps.scan.outputs.sarif-file }}
+  report-file:
+    description: Caminho do relatório JSON
+    value: ${{ steps.scan.outputs.report-file }}
+  summary-file:
+    description: Caminho do resumo Markdown redigido
+    value: ${{ steps.scan.outputs.summary-file }}
+  source-context-file:
+    description: Caminho do contexto mínimo source-aware (LLM-safe, sem código-fonte)
+    value: ${{ steps.scan.outputs.source-context-file }}
+  source-context-routes:
+    description: Quantidade de rotas/contratos justificados pelo contexto source-aware
+    value: ${{ steps.scan.outputs.source-context-routes }}
+  source-context-coverage:
+    description: Cobertura de endpoints alterados priorizados (0..1)
+    value: ${{ steps.scan.outputs.source-context-coverage }}
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: "3.12"
+    - name: Install ARTEX CLI dependencies (pinned)
+      shell: bash
+      run: python3 -m pip install --disable-pip-version-check --no-input --requirement "${{ github.action_path }}/requirements-cli.txt"
+    - name: Run ARTEX scan
+      id: scan
+      shell: bash
+      env:
+        INPUT_CONTROL_URL: ${{ inputs.control-url }}
+        INPUT_TOKEN: ${{ inputs.token }}
+        INPUT_POLICY: ${{ inputs.policy }}
+        INPUT_TARGET: ${{ inputs.target }}
+        INPUT_MODE: ${{ inputs.mode }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_SCOPE_FROM_DIFF: ${{ inputs.scope-from-diff }}
+        INPUT_DIFF_BASE: ${{ inputs.diff-base }}
+        INPUT_DIFF_FILES_FILE: ${{ inputs.diff-files-file }}
+        INPUT_DIFF_PATCH_FILE: ${{ inputs.diff-patch-file }}
+        INPUT_OPENAPI_FILE: ${{ inputs.openapi-file }}
+        INPUT_SBOM_FILE: ${{ inputs.sbom-file }}
+        INPUT_OUTPUT_DIR: ${{ inputs.output-dir }}
+        INPUT_IDEMPOTENCY_KEY: ${{ inputs.idempotency-key }}
+        INPUT_CORRELATION_ID: ${{ inputs.correlation-id }}
+        INPUT_WAIT_SECONDS: ${{ inputs.wait-seconds }}
+      run: python3 "${{ github.action_path }}/scripts/ci_action.py"
+    - name: Upload SARIF to GitHub Code Scanning
+      id: upload_sarif
+      if: ${{ inputs.upload-sarif == 'true' && steps.scan.outputs.sarif-available == 'true' }}
+      continue-on-error: true
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        ARTEX_SARIF_FILE: ${{ steps.scan.outputs.sarif-file }}
+        INPUT_COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        INPUT_REF: ${{ github.ref }}
+      run: python3 "${{ github.action_path }}/scripts/ci_upload_sarif.py"
+    - name: Upload ARTEX artifacts
+      if: ${{ always() && steps.scan.outputs.artifact-dir != '' }}
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      with:
+        name: ${{ inputs.artifact-name }}-${{ inputs.mode }}
+        path: ${{ steps.scan.outputs.artifact-dir }}
+        retention-days: ${{ inputs.retention-days }}
+        if-no-files-found: warn
+    - name: Enforce ARTEX result (findings vs operational/policy)
+      if: ${{ always() }}
+      shell: bash
+      env:
+        ARTEX_EXIT_CODE: ${{ steps.scan.outputs.exit-code }}
+        ARTEX_UPLOAD_OUTCOME: ${{ steps.upload_sarif.outcome }}
+      run: |
+        set -u
+        if [ "${ARTEX_UPLOAD_OUTCOME:-}" = "failure" ]; then
+          echo "ARTEX: SARIF upload failed (operational; check security-events: write permission)" >&2
+          exit 1
+        fi
+        if [ -z "${ARTEX_EXIT_CODE:-}" ]; then
+          echo "ARTEX: scan did not produce an exit code" >&2
+          exit 1
+        fi
+        case "${ARTEX_EXIT_CODE}" in
+          0) echo "ARTEX: passed (exit 0)";;
+          3) echo "ARTEX: findings at/above policy gate (exit 3)";;
+          4) echo "ARTEX: policy/scope error (exit 4, fail-closed)" >&2;;
+          5) echo "ARTEX: human approval required (exit 5)" >&2;;
+          1) echo "ARTEX: operational failure (exit 1)" >&2;;
+          2) echo "ARTEX: usage error (exit 2)" >&2;;
+        esac
+        exit "${ARTEX_EXIT_CODE}"

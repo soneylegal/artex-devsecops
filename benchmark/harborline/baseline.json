@@ -1,0 +1,40 @@
+{
+  "benchmark": "harborline",
+  "generated_at": "2026-12-23T22:16:31Z",
+  "manifest_version": "1.0.0",
+  "metrics": {
+    "cost_usd_per_run_max": 0.0,
+    "coverage": 0.333333,
+    "duration_seconds_max": 11.883,
+    "duration_seconds_mean": 10.282,
+    "evidence_ratio": 1.0,
+    "false_positives": 0.0,
+    "precision": 1.0,
+    "recall": 0.333333,
+    "reproducibility": 1.0,
+    "tokens_per_run_max": 0
+  },
+  "notes": "Baseline inicial do scan determinístico: H-01 detectado com evidência; H-02/H-03 ainda não detectados; tokens/custo 0; escopo lab-only.",
+  "oracle_verified": true,
+  "per_vulnerability": {
+    "H-01": {
+      "detected": true,
+      "detected_repetitions": 3,
+      "evidence_repetitions": 3
+    },
+    "H-02": {
+      "detected": false,
+      "detected_repetitions": 0,
+      "evidence_repetitions": 0
+    },
+    "H-03": {
+      "detected": false,
+      "detected_repetitions": 0,
+      "evidence_repetitions": 0
+    }
+  },
+  "repetitions": 3,
+  "schema_version": "artex.benchmark-baseline/v1",
+  "target_scope": "lab-only",
+  "thresholds_sha256": "sha256:525e75c33afc612d773d282dae6b005c15d577928ceabc919bfacfacdbb9c932"
+}

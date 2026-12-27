@@ -1,0 +1,10 @@
+HARBORLINE INSURANCE GROUP - COMMERCIAL UNDERWRITING GUIDELINES
+Revision: 2026-08-14
+
+1. Property All Risk: maximum single location limit USD 15,000,000. Refer risks above that limit to the regional underwriting desk.
+2. Commercial Auto: fleets over 150 power units require a loss run covering the last 36 months.
+3. Workers Compensation: experience modification above 1.25 requires manual review.
+4. Inland Marine: transit limits above USD 2,000,000 require a security survey.
+5. All submissions from partner brokers are subject to sanctions screening before binding.
+
+Underwriting desk: underwriting@harborline.example
